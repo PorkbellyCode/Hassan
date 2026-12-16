@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import inquiries as inq
 from .margin import Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
@@ -55,6 +56,49 @@ def offers():
 @app.post("/api/evaluate", response_model=list[Result])
 def evaluate_offers(body: EvaluateIn):
     return [evaluate(o, body.settings) for o in body.offers]
+
+
+_store: inq.Store | None = None
+
+
+def store() -> inq.Store:
+    global _store
+    if _store is None:
+        _store = inq.make_store()
+    return _store
+
+
+class InquiriesIn(BaseModel):
+    items: list[inq.InquiryIn]
+
+
+@app.get("/api/inquiries")
+def list_inquiries():
+    s = store()
+    return {"storage": s.kind, "notion": inq.make_notion() is not None, "items": [i.model_dump(mode="json") for i in s.all()]}
+
+
+@app.post("/api/inquiries")
+def save_inquiries(body: InquiriesIn):
+    """북마클릿이 보낸 목록을 Neon(없으면 메모리)에 저장하고, 설정돼 있으면 노션에도 복사합니다."""
+    s = store()
+    rows, new = s.upsert(body.items[:500])
+    notion, synced, errors = inq.make_notion(), 0, []
+    if notion:
+        for r in rows:
+            try:
+                pid = notion.upsert(r)
+                if pid != r.notion_page_id:
+                    s.set_notion_id(r.sn, pid)
+                synced += 1
+            except Exception as e:  # 노션 실패가 원본 저장을 막지 않게
+                errors.append(f"{r.sn}: {str(e)[:160]}")
+    return {"storage": s.kind, "saved": len(rows), "new": new, "notion_synced": synced, "notion_enabled": notion is not None, "notion_errors": errors[:5]}
+
+
+@app.get("/buykorea")
+def buykorea_page():
+    return FileResponse(BASE / "static" / "buykorea.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/manifest.webmanifest")

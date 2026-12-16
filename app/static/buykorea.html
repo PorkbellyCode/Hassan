@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff4a1c">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<title>buyKOREA 인콰이어리 수집</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3ece8);--mut:light-dark(#5d5752,#b3a9a3);--line:light-dark(#e6e1dd,#3a2e28);--acc:light-dark(#ff4a1c,#ff6a3d);--ok:light-dark(#0b7a55,#2fae7f);--no:light-dark(#c4161c,#e0484e);--soft:light-dark(#f6f3f1,#1d1613)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1100px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-left)) 48px}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.1;margin:0 0 8px}
+h2{font-size:20px;margin:32px 0 10px}
+p{margin:6px 0;color:var(--mut);max-width:70ch}
+a{color:inherit}
+.bm{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:999px;cursor:grab}
+ol{padding-left:20px;color:var(--mut)}ol li{margin:4px 0}
+.box{border:1px solid var(--line);background:var(--soft);padding:14px 16px;border-radius:10px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 18px;background:var(--ink);color:var(--bg);cursor:pointer}
+button[disabled]{opacity:.4;cursor:default}
+.pill{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mut)}
+.pill.on{border-color:var(--ok);color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.off td{color:var(--mut)}
+.tag{font-size:12px;padding:1px 6px;border-radius:4px;background:var(--acc);color:#fff;white-space:nowrap}
+#msg{font-weight:600}
+@media(max-width:640px){.hide-s{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>buyKOREA 인콰이어리 수집</h1>
+  <p>판매자센터 목록 화면에서 국가 필터를 고른 뒤 아래 버튼(북마클릿)을 누르면, 화면에 보이는 목록만 이 앱으로 넘어와 Neon에 저장되고 노션에 사본이 만들어집니다. 바이어 이름·이메일 같은 개인정보는 읽지 않습니다.</p>
+
+  <h2>1. 처음 한 번: 북마클릿 설치</h2>
+  <p>아래 주황 버튼을 브라우저 북마크바로 끌어다 놓으세요.</p>
+  <p style="margin-top:12px"><a class="bm" id="bm" href="#">buyKOREA → 저장</a></p>
+
+  <h2>2. 매일: 국가별로 한 번씩 누르기</h2>
+  <ol>
+    <li>buyKOREA 판매자센터 → 인콰이어리 → 일반상품 → 미용 목록을 엽니다.</li>
+    <li>왼쪽 국가 필터에서 미국을 고르고 검색을 누릅니다.</li>
+    <li>북마크바의 <b>buyKOREA → 저장</b>을 누르면 이 페이지가 새 탭으로 열립니다. 미리보기를 확인하고 <b>저장</b>을 누릅니다.</li>
+    <li>베트남, 일본도 같은 방법으로 반복합니다. 같은 글은 번호(SN)로 덮어쓰므로 여러 번 눌러도 중복되지 않습니다.</li>
+  </ol>
+
+  <div id="incoming" class="box" hidden>
+    <div class="row"><b id="inTitle"></b><span id="msg"></span></div>
+    <table><thead><tr><th>국가</th><th>제목</th><th class="hide-s">게시기간</th><th>미용</th></tr></thead><tbody id="inBody"></tbody></table>
+    <div class="row" style="margin-top:12px"><button id="save">저장</button><span class="pill" id="dest"></span></div>
+  </div>
+
+  <h2>저장된 인콰이어리</h2>
+  <div class="row"><span class="pill" id="st"></span><span class="pill" id="nt"></span>
+    <label class="pill"><input type="checkbox" id="onlyBeauty" checked> 미용 카테고리만</label></div>
+  <table><thead><tr><th>국가</th><th>제목</th><th class="hide-s">게시기간</th><th class="n">조회</th><th class="n hide-s">관심</th></tr></thead><tbody id="list"></tbody></table>
+  <p id="empty" hidden>아직 저장된 글이 없습니다.</p>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// 북마클릿: buyKOREA 목록 DOM(#dv-CtgryGoodsList > li)에서 보이는 값만 읽어 이 앱의 /buykorea#d=... 로 넘김
+const extractor=function(APP){
+  var L=document.querySelectorAll('#dv-CtgryGoodsList > li');
+  if(!/buykorea\.org$/.test(location.hostname)||!L.length){alert('buyKOREA 판매자센터 인콰이어리 목록 화면에서 눌러 주세요.');return}
+  var out=[].map.call(L,function(li){
+    var a=li.querySelector('a.title'),h=a?a.getAttribute('href')||'':'',t=function(s){var e=li.querySelector(s);return e?e.textContent.trim():''};
+    var p=t('.post-term .text').match(/([\d.]+)\s*~\s*([\d.]+)/)||[],im=li.querySelector('.nation img');
+    return {sn:+((h.match(/inqrySn=(\d+)/)||[])[1]||0),ctgry:(h.match(/ctgryCd=(\d+)/)||[])[1]||'',title:a?a.textContent.trim():'',
+      country:im?im.alt:t('.nation .text'),start:p[1]||'',end:p[2]||'',msgs:+t('.unit-message .text')||0,favs:+t('.unit-favorites .text')||0,views:+t('.unit-view .text')||0};
+  }).filter(function(o){return o.sn&&o.title});
+  var b=btoa(unescape(encodeURIComponent(JSON.stringify(out)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  window.open(APP+'/buykorea#d='+b,'_blank');
+};
+$('#bm').href='javascript:('+extractor.toString()+')('+JSON.stringify(location.origin)+');void 0';
+$('#bm').addEventListener('click',e=>{e.preventDefault();alert('이 버튼은 북마크바로 끌어다 놓은 뒤 buyKOREA 목록 화면에서 눌러 주세요.')});
+
+let incoming=null;
+function readHash(){
+  const m=location.hash.match(/^#d=([\w-]+)/); if(!m) return;
+  try{
+    const b=m[1].replace(/-/g,'+').replace(/_/g,'/');
+    incoming=JSON.parse(decodeURIComponent(escape(atob(b))));
+  }catch(e){incoming=null;$('#incoming').hidden=false;$('#inTitle').textContent='넘어온 데이터를 읽지 못했습니다.';return}
+  $('#incoming').hidden=false;
+  const c=[...new Set(incoming.map(o=>o.country))].join(', ')||'-';
+  $('#inTitle').textContent=`넘어온 글 ${incoming.length}건 (${c})`;
+  $('#inBody').innerHTML=incoming.map(o=>`<tr class="${o.ctgry.startsWith('003')?'':'off'}"><td>${esc(o.country)}</td><td>${esc(o.title)}</td><td class="hide-s">${esc(o.start)}~${esc(o.end)}</td><td>${o.ctgry.startsWith('003')?'<span class="tag">미용</span>':''}</td></tr>`).join('');
+}
+$('#save').onclick=async()=>{
+  if(!incoming) return; $('#save').disabled=true; $('#msg').textContent='저장 중…';
+  try{
+    const r=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:incoming})});
+    const d=await r.json(); if(!r.ok) throw new Error(JSON.stringify(d).slice(0,200));
+    $('#msg').textContent=`${d.saved}건 저장 (새 글 ${d.new}건)`+(d.notion_enabled?` · 노션 ${d.notion_synced}건 반영`:'')+(d.notion_errors.length?` · 노션 오류: ${d.notion_errors[0]}`:'');
+    history.replaceState(null,'',location.pathname); load();
+  }catch(e){$('#msg').textContent='저장 실패: '+e.message;$('#save').disabled=false}
+};
+let all=[];
+async function load(){
+  const d=await (await fetch('/api/inquiries')).json(); all=d.items;
+  $('#st').textContent=d.storage==='neon'?'원본: Neon':'원본: 메모리(임시, Neon 미연결)'; $('#st').className='pill'+(d.storage==='neon'?' on':'');
+  $('#nt').textContent=d.notion?'노션 사본: 연결됨':'노션 사본: 미연결'; $('#nt').className='pill'+(d.notion?' on':'');
+  $('#dest').textContent=d.storage==='neon'?'Neon'+(d.notion?' + 노션':'')+'에 저장':'임시 메모리에 저장 (Neon 미연결)';
+  render();
+}
+function render(){
+  const rows=all.filter(o=>!$('#onlyBeauty').checked||o.is_beauty);
+  $('#empty').hidden=rows.length>0;
+  $('#list').innerHTML=rows.map(o=>`<tr><td>${esc(o.country)}</td><td><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a></td><td class="hide-s">${esc(o.start)}~${esc(o.end)}</td><td class="n">${o.views}</td><td class="n hide-s">${o.favs}</td></tr>`).join('');
+}
+$('#onlyBeauty').onchange=render;
+readHash(); load();
+</script>
+</body>
+</html>

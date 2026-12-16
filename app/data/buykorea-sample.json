@@ -1,0 +1,24 @@
+{
+  "source": "buyKOREA 판매자센터 > 인콰이어리 > 일반상품 > 미용 (국가 필터: 미국·베트남·일본)",
+  "collected_at": "2026-12-16T09:55:00+09:00",
+  "note": "목록 화면에 보이는 값만 저장. 바이어 이름·이메일·연락처는 저장하지 않음. ctgry가 003으로 시작해야 미용 카테고리.",
+  "items": [
+    {"sn":323224,"ctgry":"010004004004","country":"미국","title":"Steel","start":"2026.12.11","end":"2027.06.09","msgs":0,"favs":0,"views":0},
+    {"sn":321513,"ctgry":"001001007002","country":"미국","title":"US Amazon distributor seeking Korean kitchen, household and grooming brands","start":"2026.12.04","end":"2027.06.02","msgs":0,"favs":2,"views":32},
+    {"sn":321512,"ctgry":"001001007002","country":"미국","title":"US Amazon distributor seeking Korean household, kitchen, grooming and beauty brands","start":"2026.12.04","end":"2027.06.02","msgs":0,"favs":0,"views":14},
+    {"sn":319829,"ctgry":"004005002006","country":"미국","title":"Seeking Screen Baseball Simulator Systems (5 units) – Accurate Ball Tracking – USA Commercial Venue","start":"2026.12.02","end":"2027.01.31","msgs":0,"favs":0,"views":10},
+    {"sn":317568,"ctgry":"003001004001","country":"미국","title":"COSMOPROF NORTH AMERICA Miami trade show","start":"2026.11.24","end":"2026.12.24","msgs":0,"favs":0,"views":54},
+    {"sn":317256,"ctgry":"001002004003","country":"미국","title":"OEM Partner Wanted: Made in Korea Vitamin C Shower Filter (Private Label) - US Brand Launch","start":"2026.11.22","end":"2026.12.22","msgs":0,"favs":0,"views":30},
+    {"sn":315748,"ctgry":"003001009001","country":"미국","title":"Seeking Authorized U.S. Wholesale & Amazon Distribution Partnerships (K-Beauty)","start":"2026.11.16","end":"2026.12.16","msgs":0,"favs":4,"views":74},
+    {"sn":315691,"ctgry":"011006001005","country":"미국","title":"Sourcing Korean Products","start":"2026.11.16","end":"2026.12.16","msgs":0,"favs":1,"views":48},
+    {"sn":311625,"ctgry":"016002001030","country":"미국","title":"Sourcing Korean Manufacturers for transformers for circuit breakers","start":"2026.10.27","end":"2027.04.25","msgs":0,"favs":0,"views":28},
+    {"sn":308876,"ctgry":"016003004003","country":"미국","title":"Sourcing Korean Manufacturers for Turbine Components","start":"2026.10.06","end":"2027.04.04","msgs":0,"favs":0,"views":24},
+    {"sn":306423,"ctgry":"006011004001","country":"미국","title":"Gummy Vitamin 제조사","start":"2026.09.24","end":"2026.12.23","msgs":0,"favs":0,"views":39},
+    {"sn":299405,"ctgry":"015028005001","country":"미국","title":"미국 O사 plastic raw material/die casting/EPDM 에 대한 수요","start":"2026.08.10","end":"2027.02.06","msgs":0,"favs":0,"views":31},
+    {"sn":299392,"ctgry":"015028005001","country":"미국","title":"미국 T사 고무 원자재 기반의 한국 업체 수요","start":"2026.08.10","end":"2027.02.06","msgs":0,"favs":1,"views":29},
+    {"sn":316156,"ctgry":"014003005001","country":"베트남","title":"Biochemistry Analyzer, Immunoassay Analyzer, Hematology Analyzer, Urinalysis Analyzer, Coagulation Analyzer, Blood Gas Analyzer, Equipment and Consumables for Pathology Department","start":"2026.11.17","end":"2026.12.17","msgs":0,"favs":0,"views":18},
+    {"sn":309569,"ctgry":"006006037001","country":"베트남","title":"Sourcing Korean bakery ingredients, premium packaging and gift food products for Vietnam","start":"2026.10.13","end":"2027.04.11","msgs":0,"favs":1,"views":47},
+    {"sn":317889,"ctgry":"003001003001","country":"일본","title":"스킨케어 제품","start":"2026.11.25","end":"2026.12.25","msgs":0,"favs":1,"views":73},
+    {"sn":310291,"ctgry":"003001004001","country":"일본","title":"일본 총판 계약 후보 한국 뷰티 브랜드(JAPAN SOLUTIONS)","start":"2026.10.19","end":"2026.12.18","msgs":0,"favs":5,"views":93}
+  ]
+}
