@@ -1,23 +1,26 @@
-# 앱 이름은 fly.io 전체에서 고유해야 합니다. 이미 쓰이고 있으면 바꿔 주세요.
-app = "hassan-sourcing-demo"
-primary_region = "nrt"
+# fly.toml app configuration file generated for hassan-sourcing-demo on 2026-12-15T05:29:30Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'hassan-sourcing-demo'
+primary_region = 'nrt'
 
 [build]
-
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
   [[http_service.checks]]
-    grace_period = "10s"
-    interval = "30s"
-    method = "GET"
-    path = "/healthz"
-    timeout = "5s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/healthz'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = 'shared-cpu-1x'
+  memory = '256mb'
