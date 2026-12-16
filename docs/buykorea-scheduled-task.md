@@ -5,7 +5,7 @@ buyKOREA 판매자센터는 robots.txt가 `/seller/`의 봇 접근을 막고 있
 ## 흐름
 
 1. 미용 목록(필터 없이)을 연다. 이 목록은 전부 미용 카테고리이고, 행마다 국가가 표시된다.
-2. 목록에서 미국·베트남·일본 글만 고른다.
+2. 목록에서 미국·베트남·일본 글만 고른다(2026-12-16 기준 게시 중 미용 85건 중 4건, 한 페이지). 대상 국가는 프롬프트의 T 배열로 바꿀 수 있다.
    - 왼쪽 국가 필터는 쓰지 않는다. 국가 필터를 누르면 미용 카테고리 조건이 풀려 철강·터빈 같은 다른 업종 글이 섞여 나온다(2026-12-16 확인).
 3. Neon에 이미 있는 SN은 조회수 등 목록 값만 갱신하고, 새 SN만 상세 화면을 연다. 요청 수를 최소로 유지한다.
 4. 상세 화면에서 아래 필드를 읽고, 이름·이메일·휴대번호 칸은 읽지 않는다. 본문 속 이메일·전화·무역관 담당자 이름은 가린다.
@@ -36,14 +36,14 @@ Claude in Chrome으로 buyKOREA 판매자센터의 미용 인콰이어리를 읽
 
 목록 = https://buykorea.org/seller/ec/inq/selectInquiryList.do?ctgryCd=003000000000&levelVal=1
 상세 = https://buykorea.org/seller/ec/inq/inqryDetail.do?inqrySn={SN}
-대상 국가 = 미국, 베트남, 일본
+대상 국가 = 미국, 베트남, 일본 (바꾸려면 아래 자바스크립트의 T 배열을 고친다. 비우면 전체)
 Neon 프로젝트 = hassan-sourcing (id flat-mouse-44139812), 테이블 = buykorea_inquiry
 노션 데이터베이스 = https://app.notion.com/p/438e6c0496b8814e80f8f9c3cd972963 (데이터 소스 collection://438e6c04-96b8-81e6-b609-000bdc073231)
 
 1) 크롬 새 탭에서 목록을 연다. 국가 필터는 누르지 마. 3초 기다린 뒤 이 자바스크립트를 실행한다.
    "전체 N"이 100보다 크면 다음 페이지에서도 실행해 합친다.
 
-(()=>{const T=['미국','베트남','일본'];return JSON.stringify([...document.querySelectorAll('#dv-CtgryGoodsList > li')].map(li=>{const a=li.querySelector('a.title'),h=a?a.getAttribute('href')||'':'',t=s=>(li.querySelector(s)?.textContent||'').trim();const p=t('.post-term .text').match(/([\d.]+)\s*~\s*([\d.]+)/)||[];return {sn:+((h.match(/inqrySn=(\d+)/)||[])[1]||0),ctgry:(h.match(/ctgryCd=(\d+)/)||[])[1]||'',title:a?a.textContent.trim():'',country:li.querySelector('.nation img')?.alt||t('.nation .text'),start:p[1]||'',end:p[2]||'',msgs:+t('.unit-message .text')||0,favs:+t('.unit-favorites .text')||0,views:+t('.unit-view .text')||0}}).filter(o=>o.sn&&T.includes(o.country)))})()
+(()=>{const T=['미국','베트남','일본'];return JSON.stringify([...document.querySelectorAll('#dv-CtgryGoodsList > li')].map(li=>{const a=li.querySelector('a.title'),h=a?a.getAttribute('href')||'':'',t=s=>(li.querySelector(s)?.textContent||'').trim();const p=t('.post-term .text').match(/([\d.]+)\s*~\s*([\d.]+)/)||[];return {sn:+((h.match(/inqrySn=(\d+)/)||[])[1]||0),ctgry:(h.match(/ctgryCd=(\d+)/)||[])[1]||'',title:a?a.textContent.trim():'',country:li.querySelector('.nation img')?.alt||t('.nation .text'),start:p[1]||'',end:p[2]||'',msgs:+t('.unit-message .text')||0,favs:+t('.unit-favorites .text')||0,views:+t('.unit-view .text')||0}}).filter(o=>o.sn&&(!T.length||T.includes(o.country))))})()
 
 2) Neon에서 `select sn from buykorea_inquiry` 로 이미 저장된 SN을 확인한다.
 3) 새 SN마다 상세 주소를 열고 3초 뒤 이 자바스크립트를 실행한다. 새 글이 아니면 상세를 열지 않는다.
