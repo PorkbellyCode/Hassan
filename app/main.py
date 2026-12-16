@@ -8,7 +8,7 @@ import secrets
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -16,6 +16,7 @@ from . import inquiries as inq
 from .margin import Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
+WEB = BASE / "web"  # React(Vite) 빌드 결과: frontend/ 에서 `npm run build` 하면 생김
 DATA = json.loads((BASE / "data" / "offers.json").read_text(encoding="utf-8"))
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 
@@ -96,9 +97,16 @@ def save_inquiries(body: InquiriesIn):
     return {"storage": s.kind, "saved": len(rows), "new": new, "notion_synced": synced, "notion_enabled": notion is not None, "notion_errors": errors[:5]}
 
 
-@app.get("/buykorea")
-def buykorea_page():
-    return FileResponse(BASE / "static" / "buykorea.html", headers={"Cache-Control": "no-cache"})
+_BOOKMARKLET = "\n".join(
+    line for line in (BASE / "bookmarklet.js").read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("//")
+)
+
+
+@app.get("/api/bookmarklet")
+def bookmarklet(request: Request):
+    """/buykorea 화면의 북마클릿 링크. 앱 주소를 넣어 javascript: 링크로 돌려줍니다."""
+    origin = str(request.base_url).rstrip("/")
+    return {"href": "javascript:" + _BOOKMARKLET.strip() + "(" + json.dumps(origin) + ");void 0"}
 
 
 @app.get("/manifest.webmanifest")
@@ -117,9 +125,28 @@ def manifest():
     )
 
 
+NOT_BUILT = """<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>해외 소싱 봇 데모</title>
+<p>해외 소싱 봇 데모: 화면(React)이 아직 빌드되지 않았습니다. frontend 폴더에서 <code>npm run build</code>를 실행해 주세요.</p></html>"""
+
+
+def spa():
+    """React 화면의 index.html. 화면 주소(/, /buykorea)는 모두 이 파일을 받고 React가 나눠 그립니다."""
+    page = WEB / "index.html"
+    if not page.exists():
+        return HTMLResponse(NOT_BUILT)
+    return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 def index():
-    return FileResponse(BASE / "static" / "index.html", headers={"Cache-Control": "no-cache"})
+    return spa()
+
+
+@app.get("/buykorea")
+def buykorea_page():
+    return spa()
 
 
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+# 빌드 파일 이름에 해시가 붙으므로 오래 캐시해도 됩니다.
+app.mount("/assets", StaticFiles(directory=WEB / "assets", check_dir=False), name="assets")

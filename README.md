@@ -10,19 +10,26 @@
 | --- | --- |
 | `app/margin.py` | 역산식 마진 판정. **고객 계산식이 오면 `evaluate()`만 바꾸면 됩니다.** |
 | `app/data/offers.json` | 예시 구매오퍼 9건과 공통 가정값 |
-| `app/main.py` | FastAPI 서버: `/`, `/api/offers`, `/api/evaluate`, `/healthz` |
-| `app/static/index.html` | 화면 (외부 빌드 없음) |
+| `app/main.py` | FastAPI 서버: API(`/api/...`, `/healthz`)와 React 빌드 결과(`app/web`) 서빙 |
 | `app/inquiries.py` | buyKOREA 인콰이어리 저장: Neon(원본) + 노션(사본) |
-| `app/static/buykorea.html` | `/buykorea` 수집 화면과 북마클릿 |
+| `app/bookmarklet.js` | buyKOREA 북마클릿 본문 (`/api/bookmarklet`이 앱 주소를 넣어 링크로 만듦) |
+| `frontend/` | React(Vite) 화면. 계산·저장 로직은 없고 화면과 API 호출만 |
+| `frontend/src/pages/Demo.tsx` | `/` 마진 판정 데모 |
+| `frontend/src/pages/BuyKorea.tsx` | `/buykorea` 인콰이어리 보기·북마클릿 |
+
+배포 이미지는 `Dockerfile` 멀티스테이지로 만듭니다: 1단계에서 Node가 React를 빌드하고, 2단계 Python 이미지가 그 결과를 `app/web`에 넣어 FastAPI 하나로 서빙합니다.
 
 ## 로컬 실행
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
+(cd frontend && npm ci && npm run build)    # React 화면 빌드 → app/web
 uvicorn app.main:app --reload --port 8080   # http://localhost:8080
 pytest -q
 ```
+
+화면을 고치면서 바로 보려면 서버를 켠 채 `cd frontend && npm run dev`(http://localhost:5173)를 쓰면 됩니다. API 요청은 8080 서버로 넘어갑니다.
 
 ## fly.io 배포
 
