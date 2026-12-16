@@ -24,7 +24,7 @@ buyKOREA 판매자센터는 robots.txt가 `/seller/`의 봇 접근을 막고 있
 4. 왼쪽 **Scheduled → New task → Set up manually**:
    - 이름 `buyKOREA 미용 인콰이어리 수집`, 빈도 매일 오전 8시, 승인 방식 Auto
    - **Require this computer** 켜기 (크롬이 있는 이 PC에서 돌아야 함)
-   - 프롬프트: 아래 블록. `<NEON_PROJECT>`와 `<NOTION_DB_URL>`만 실제 값으로 바꾼다.
+   - 프롬프트: 아래 블록 그대로. Neon 프로젝트(hassan-sourcing)와 노션 데이터베이스 주소는 이미 채워져 있다.
 5. **Run now**로 한 번 돌려 결과 확인. 전원 옵션에서 절전 모드를 꺼 둔다 (PC가 잠들면 그날 실행은 건너뜀).
 
 ## 예약 작업 프롬프트
@@ -37,8 +37,8 @@ Claude in Chrome으로 buyKOREA 판매자센터의 미용 인콰이어리를 읽
 목록 = https://buykorea.org/seller/ec/inq/selectInquiryList.do?ctgryCd=003000000000&levelVal=1
 상세 = https://buykorea.org/seller/ec/inq/inqryDetail.do?inqrySn={SN}
 대상 국가 = 미국, 베트남, 일본
-Neon 프로젝트 = <NEON_PROJECT>, 테이블 = buykorea_inquiry
-노션 데이터베이스 = <NOTION_DB_URL>
+Neon 프로젝트 = hassan-sourcing (ID flat-mouse-44139812), 테이블 = buykorea_inquiry
+노션 데이터베이스 = https://app.notion.com/p/438e6c0496b881ae9d4de101fbed3ce3
 
 1) 크롬 새 탭에서 목록을 연다. 국가 필터는 누르지 마. 3초 기다린 뒤 이 자바스크립트를 실행한다.
    "전체 N"이 100보다 크면 다음 페이지에서도 실행해 합친다.
