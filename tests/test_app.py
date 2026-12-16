@@ -46,6 +46,17 @@ def test_pages_and_health():
     assert client.get("/manifest.webmanifest").status_code == 200
 
 
+def test_react_build_served_when_present():
+    import app.main as m
+
+    if not (m.WEB / "index.html").exists():
+        return  # 프론트엔드를 빌드하지 않은 환경 (CI는 빌드 후 테스트)
+    html = client.get("/").text
+    assert '<div id="root">' in html
+    asset = next((m.WEB / "assets").glob("*.js")).name
+    assert client.get(f"/assets/{asset}").status_code == 200
+
+
 def test_password_gate(monkeypatch):
     import app.main as m
 

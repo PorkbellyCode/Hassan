@@ -79,8 +79,11 @@ def test_sample_file_parses():
 
 
 def test_page_has_bookmarklet():
-    html = client.get("/buykorea").text
-    assert "dv-CtgryGoodsList" in html and "/api/inquiries" in html
+    # 화면은 React(/buykorea → index.html)가 그리고, 북마클릿 링크는 서버가 앱 주소를 넣어 줍니다.
+    assert client.get("/buykorea").text == client.get("/").text
+    href = client.get("/api/bookmarklet").json()["href"]
+    assert href.startswith("javascript:") and "dv-CtgryGoodsList" in href
+    assert '("http://testserver");void 0' in href and "/buykorea#d=" in href
 
 
 def test_detail_saved_redacted_and_kept_on_list_only_update(monkeypatch):

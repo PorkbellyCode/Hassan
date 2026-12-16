@@ -5,3 +5,5 @@ tests
 __pycache__
 .pytest_cache
 .env
+frontend/node_modules
+app/web
