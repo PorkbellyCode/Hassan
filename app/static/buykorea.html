@@ -38,11 +38,12 @@ tr.off td{color:var(--mut)}
   <h1>buyKOREA 인콰이어리 수집</h1>
   <p>판매자센터 목록 화면에서 국가 필터를 고른 뒤 아래 버튼(북마클릿)을 누르면, 화면에 보이는 목록만 이 앱으로 넘어와 Neon에 저장되고 노션에 사본이 만들어집니다. 바이어 이름·이메일 같은 개인정보는 읽지 않습니다.</p>
 
-  <h2>1. 처음 한 번: 북마클릿 설치</h2>
+  <div class="box"><b>자동 수집(주 경로)</b><p>매일 정해진 시각에 Claude 예약 작업이 크롬(Claude in Chrome)으로 미용 목록과 새 글의 상세 화면을 읽어 Neon·노션 커넥터로 바로 저장합니다. 이 페이지는 같은 Neon 테이블을 보여 줍니다. 설정 방법은 저장소의 <code>docs/buykorea-scheduled-task.md</code>를 보세요. 아래 북마클릿은 예약 작업이 실패했을 때 쓰는 수동 백업입니다.</p></div>
+  <h2>수동 백업 1. 북마클릿 설치</h2>
   <p>아래 주황 버튼을 브라우저 북마크바로 끌어다 놓으세요.</p>
   <p style="margin-top:12px"><a class="bm" id="bm" href="#">buyKOREA → 저장</a></p>
 
-  <h2>2. 매일: 국가별로 한 번씩 누르기</h2>
+  <h2>수동 백업 2. 국가별로 한 번씩 누르기</h2>
   <ol>
     <li>buyKOREA 판매자센터 → 인콰이어리 → 일반상품 → 미용 목록을 엽니다.</li>
     <li>왼쪽 국가 필터에서 미국을 고르고 검색을 누릅니다.</li>
@@ -82,9 +83,10 @@ const extractor=function(APP){
 $('#bm').href='javascript:('+extractor.toString()+')('+JSON.stringify(location.origin)+');void 0';
 $('#bm').addEventListener('click',e=>{e.preventDefault();alert('이 버튼은 북마크바로 끌어다 놓은 뒤 buyKOREA 목록 화면에서 눌러 주세요.')});
 
-let incoming=null;
+let incoming=null,autoSave=false;
 function readHash(){
-  const m=location.hash.match(/^#d=([\w-]+)/); if(!m) return;
+  const m=location.hash.match(/^#d=([\w-]+)(&save=1)?/); if(!m) return;
+  autoSave=!!m[2];
   try{
     const b=m[1].replace(/-/g,'+').replace(/_/g,'/');
     incoming=JSON.parse(decodeURIComponent(escape(atob(b))));
@@ -99,6 +101,7 @@ $('#save').onclick=async()=>{
   try{
     const r=await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:incoming})});
     const d=await r.json(); if(!r.ok) throw new Error(JSON.stringify(d).slice(0,200));
+    document.body.dataset.saved=JSON.stringify(d);
     $('#msg').textContent=`${d.saved}건 저장 (새 글 ${d.new}건)`+(d.notion_enabled?` · 노션 ${d.notion_synced}건 반영`:'')+(d.notion_errors.length?` · 노션 오류: ${d.notion_errors[0]}`:'');
     history.replaceState(null,'',location.pathname); load();
   }catch(e){$('#msg').textContent='저장 실패: '+e.message;$('#save').disabled=false}
@@ -117,7 +120,7 @@ function render(){
   $('#list').innerHTML=rows.map(o=>`<tr><td>${esc(o.country)}</td><td><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a></td><td class="hide-s">${esc(o.start)}~${esc(o.end)}</td><td class="n">${o.views}</td><td class="n hide-s">${o.favs}</td></tr>`).join('');
 }
 $('#onlyBeauty').onchange=render;
-readHash(); load();
+readHash(); load().then(()=>{if(autoSave&&incoming)$('#save').click()});
 </script>
 </body>
 </html>

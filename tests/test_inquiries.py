@@ -81,3 +81,22 @@ def test_sample_file_parses():
 def test_page_has_bookmarklet():
     html = client.get("/buykorea").text
     assert "dv-CtgryGoodsList" in html and "/api/inquiries" in html
+
+
+def test_detail_saved_redacted_and_kept_on_list_only_update(monkeypatch):
+    fresh(monkeypatch)
+    det = dict(SAMPLE[0], inquiry_no="inq1", company="Aimee", quantity="미정",
+               detail="담당자: 홍길동 과장\n이메일: a.b@kotra.or.kr\n전화: +81-52-526-1004\n게시 2026.11.25")
+    client.post("/api/inquiries", json={"items": [det]})
+    client.post("/api/inquiries", json={"items": [SAMPLE[0]]})  # 목록만 다시 저장
+    s = client.get("/api/inquiries").json()["items"][0]
+    assert s["company"] == "Aimee" and s["quantity"] == "미정"
+    assert "홍길동" not in s["detail"] and "@" not in s["detail"] and "526" not in s["detail"]
+    assert "2026.11.25" in s["detail"]
+
+
+def test_details_sample_parses():
+    p = Path(__file__).parents[1] / "app" / "data" / "buykorea-details-sample.json"
+    items = [inq.InquiryIn(**i) for i in json.loads(p.read_text(encoding="utf-8"))["items"]]
+    assert len(items) == 4 and all(i.ctgry.startswith("003") and i.detail for i in items)
+    assert not any("@" in i.detail for i in items)
