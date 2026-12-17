@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Proposal, type ProposalStatus } from "../api";
-import { errText } from "../format";
+import { day, errText } from "../format";
 
 const TONE: Record<ProposalStatus, string> = { 초안: "t-mut", "컨펌 요청": "t-wait", 컨펌됨: "t-ok", 반려: "t-no" };
-const day = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(+d) ? "" : `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-};
 
 export default function Proposals({ go }: { go: (to: string) => void }) {
   const [items, setItems] = useState<Proposal[] | null>(null);
@@ -66,7 +62,7 @@ export default function Proposals({ go }: { go: (to: string) => void }) {
               <div className="row-top">
                 <div className="c-main">
                   <b>{p.title}</b>
-                  <span className="muted small">{p.country} · {p.buyer} · {day(p.created_at)} 생성</span>
+                  <span className="muted small">{p.country} · {p.buyer} · <span className="nw">생성 {day(p.created_at)}</span></span>
                 </div>
                 <span className={`badge ${TONE[p.status]}`}>{p.status}</span>
               </div>

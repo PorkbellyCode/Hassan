@@ -11,7 +11,10 @@ export default function Collect({ go }: { go: (to: string) => void }) {
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState("");
 
-  const load = useCallback(() => api.collected().then(setData).catch((e) => setErr(errText(e))), []);
+  const load = useCallback(() => {
+    setErr("");
+    return api.collected().then(setData).catch((e) => setErr(errText(e)));
+  }, []);
   useEffect(() => {
     load();
   }, [load]);
@@ -30,24 +33,29 @@ export default function Collect({ go }: { go: (to: string) => void }) {
   };
 
   const items = data?.items.filter((i) => filter === "전체" || i.source === filter) ?? [];
-  const judged = data?.items.filter((i) => i.verdict).length ?? 0;
+  const passed = data?.items.filter((i) => i.verdict === "통과").length ?? 0;
 
   return (
     <main className="scr">
       <header className="head">
         <div>
           <h1>수집</h1>
-          <p className="muted small">{data?.last_run ? `마지막 실행 ${when(data.last_run.at)}` : data ? "아직 실행 전" : "불러오는 중…"}</p>
+          <p className="muted small">{data?.last_run ? `마지막 실행 ${when(data.last_run.at)}` : data ? "아직 실행 전" : err ? "" : "불러오는 중…"}</p>
         </div>
         <button className="pri" onClick={run} disabled={running}>
           {running ? "실행 중…" : "지금 실행"}
         </button>
       </header>
-      {err && <p className="err" role="alert">{err}</p>}
+      {err && (
+        <p className="err" role="alert">
+          {err}
+          {!data && <button onClick={load}>다시 시도</button>}
+        </p>
+      )}
 
       <div className="sum">
         <div><b>{data?.items.length ?? "–"}</b><span>새 요청</span></div>
-        <div className="t-ok"><b>{data ? judged : "–"}</b><span>판정 완료</span></div>
+        <div className="t-ok"><b>{data ? passed : "–"}</b><span>통과</span></div>
         <div className="t-mut"><b>{data?.hidden_expired ?? "–"}</b><span>마감 지나 숨김</span></div>
       </div>
 

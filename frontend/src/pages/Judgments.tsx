@@ -19,20 +19,31 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [consts, setConsts] = useState<Settings | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
   const timer = useRef<number>(0);
+  const pending = useRef<Settings | null>(null);
+  const latest = useRef<Settings | null>(null);
   const dlg = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(
     () =>
       api.judgments().then((d) => {
         setData(d);
-        setConsts((c) => c ?? d.constants);
+        setConsts((c) => {
+          if (c) return c;
+          latest.current = d.constants;
+          setDraft(Object.fromEntries(Object.entries(d.constants).map(([k, v]) => [k, String(v)])));
+          return d.constants;
+        });
       }).catch((e) => setErr(errText(e))),
     [],
   );
   useEffect(() => {
     load();
-    return () => clearTimeout(timer.current);
+    return () => {
+      clearTimeout(timer.current);
+      if (pending.current) api.putConstants(pending.current).catch(() => {});
+    };
   }, [load]);
 
   const open = data?.items.find((j) => j.id === openId) ?? null;
@@ -57,11 +68,15 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
   };
 
   const edit = (k: keyof Settings, v: string) => {
-    if (!consts) return;
-    const next = { ...consts, [k]: v === "" ? 0 : Number(v) };
-    setConsts(next);
+    setDraft((d) => ({ ...d, [k]: v }));
+    const n = Number(v);
+    if (!latest.current || v.trim() === "" || !Number.isFinite(n)) return;
+    const next = { ...latest.current, [k]: n };
+    latest.current = next;
+    pending.current = next;
     clearTimeout(timer.current);
     timer.current = window.setTimeout(async () => {
+      pending.current = null;
       try {
         setErr("");
         await api.putConstants(next);
@@ -88,6 +103,7 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
     ) : null;
 
   return (
+    <>
     <main className="scr">
       <header className="head">
         <div>
@@ -110,7 +126,7 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
           return (
             <li key={j.id}>
               <div className="rc col tap" role="button" tabIndex={0} onClick={() => setOpenId(j.id)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(j.id); } }}>
+                onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(j.id); } }}>
                 <div className="row-top">
                   <div className="c-main">
                     <b>{j.request.title}</b>
@@ -141,17 +157,19 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
             {FIELDS.map((f) => (
               <label key={f.k}>
                 {f.label}
-                <input type="number" inputMode="decimal" step={f.step} value={consts[f.k]} onChange={(e) => edit(f.k, e.target.value)} />
+                <input type="number" inputMode="decimal" step={f.step} value={draft[f.k] ?? ""} onChange={(e) => edit(f.k, e.target.value)} />
               </label>
             ))}
           </div>
         )}
       </details>
 
-      <dialog ref={dlg} className="sheet" onClose={() => setOpenId(null)} onClick={(e) => { if (e.target === dlg.current) setOpenId(null); }}>
-        {open && <Sheet j={open} close={() => setOpenId(null)} action={action(open)} />}
-      </dialog>
     </main>
+
+    <dialog ref={dlg} className="sheet" onClose={() => setOpenId(null)} onClick={(e) => { if (e.target === dlg.current) setOpenId(null); }}>
+    {open && <Sheet j={open} close={() => setOpenId(null)} action={action(open)} />}
+  </dialog>
+    </>
   );
 }
 

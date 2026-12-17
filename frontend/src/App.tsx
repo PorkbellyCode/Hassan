@@ -37,7 +37,7 @@ export default function App() {
   return (
     <>
       <nav className="top" aria-label="화면">
-        {PAGES.map((p) => (
+        {PAGES.slice(0, 3).map((p) => (
           <a key={p.path} href={p.path} aria-current={p === page ? "page" : undefined} onClick={(e) => go(e, p.path)}>
             {p.label}
           </a>

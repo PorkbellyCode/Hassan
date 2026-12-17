@@ -12,8 +12,11 @@ export function when(iso: string | null | undefined) {
   return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/** ISO(UTC) → "12.17" */
+export const day = (iso: string | null | undefined) => when(iso).slice(0, 5);
+
 export const won = (n: number) => Math.round(n).toLocaleString("ko-KR") + "원";
-export const pct = (n: number) => (Math.round(n * 10) / 10).toString() + "%";
+export const pct = (n: number) => Math.round(n) + "%";
 export const tone = (v: Verdict | null | undefined) => (v === "통과" ? "t-ok" : v === "미달" ? "t-no" : "t-mut");
 
 export const errText = (e: unknown) => {
