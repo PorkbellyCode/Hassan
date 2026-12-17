@@ -1,10 +1,14 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import Demo from "./pages/Demo";
+import Collect from "./pages/Collect";
+import Judgments from "./pages/Judgments";
+import Proposals from "./pages/Proposals";
 import BuyKorea from "./pages/BuyKorea";
 
 const PAGES = [
-  { path: "/", label: "마진 판정", title: "해외 소싱 봇 데모" },
-  { path: "/buykorea", label: "buyKOREA 인콰이어리", title: "buyKOREA 인콰이어리 수집" },
+  { path: "/", label: "수집", title: "수집 · 해외 소싱 봇" },
+  { path: "/judgments", label: "판정", title: "판정 · 해외 소싱 봇" },
+  { path: "/proposals", label: "제안서", title: "제안서 · 해외 소싱 봇" },
+  { path: "/buykorea", label: "buyKOREA", title: "buyKOREA 인콰이어리 수집" },
 ];
 
 export default function App() {
@@ -19,24 +23,27 @@ export default function App() {
     document.title = page.title;
   }, [page]);
 
-  const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-    e.preventDefault();
+  const nav = (to: string) => {
     if (to !== location.pathname) history.pushState(null, "", to);
     setPath(to);
     scrollTo(0, 0);
+  };
+  const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    nav(to);
   };
 
   return (
     <>
       <nav className="top" aria-label="화면">
-        {PAGES.map((p) => (
+        {PAGES.slice(0, 3).map((p) => (
           <a key={p.path} href={p.path} aria-current={p === page ? "page" : undefined} onClick={(e) => go(e, p.path)}>
             {p.label}
           </a>
         ))}
       </nav>
-      {page.path === "/buykorea" ? <BuyKorea /> : <Demo />}
+      {page.path === "/buykorea" ? <BuyKorea /> : page.path === "/judgments" ? <Judgments go={nav} /> : page.path === "/proposals" ? <Proposals go={nav} /> : <Collect go={nav} />}
     </>
   );
 }

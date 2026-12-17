@@ -5,3 +5,4 @@ __pycache__/
 .env
 app/web/
 frontend/node_modules/
+.superpowers/

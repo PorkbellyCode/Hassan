@@ -6,14 +6,17 @@ import json
 import os
 import secrets
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import inquiries as inq
-from .margin import Offer, Result, Settings, evaluate
+from . import pipeline
+from .margin import Constants, Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
 WEB = BASE / "web"  # React(Vite) 빌드 결과: frontend/ 에서 `npm run build` 하면 생김
@@ -21,6 +24,13 @@ DATA = json.loads((BASE / "data" / "offers.json").read_text(encoding="utf-8"))
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 
 app = FastAPI(title="해외 소싱 봇 데모", docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # NaN 같은 입력값이 에러 본문에 그대로 실리면 JSON 직렬화가 깨지므로 input·ctx 는 뺌
+    errs = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errs})
 
 
 @app.middleware("http")
@@ -135,6 +145,76 @@ def spa():
     if not page.exists():
         return HTMLResponse(NOT_BUILT)
     return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+class ProposalIn(BaseModel):
+    judgment_id: str
+
+
+class StatusIn(BaseModel):
+    status: Literal["초안", "컨펌 요청", "컨펌됨", "반려"]
+
+
+def _guard(fn, *a):
+    try:
+        return fn(*a)
+    except pipeline.NotFound as e:
+        return JSONResponse({"detail": str(e)}, status_code=404)
+    except pipeline.Conflict as e:
+        return JSONResponse({"detail": str(e)}, status_code=409)
+
+
+@app.get("/api/collected")
+def api_collected():
+    return pipeline.work().collected()
+
+
+@app.post("/api/batch/run")
+def api_batch_run():
+    return pipeline.work().run_batch()
+
+
+@app.get("/api/judgments")
+def api_judgments():
+    return pipeline.work().judgments_view()
+
+
+@app.put("/api/constants")
+def api_constants(body: Constants):
+    return pipeline.work().set_constants(Settings(**body.model_dump()))
+
+
+@app.post("/api/proposals")
+def api_create_proposal(body: ProposalIn):
+    return _guard(pipeline.work().create_proposal, body.judgment_id)
+
+
+@app.get("/api/proposals")
+def api_proposals():
+    return {"items": pipeline.work().list_proposals()}
+
+
+@app.post("/api/proposals/{pid}/status")
+def api_proposal_status(pid: str, body: StatusIn):
+    return _guard(pipeline.work().set_status, pid, body.status)
+
+
+@app.get("/proposals/{pid}")
+def proposal_preview(pid: str):
+    page = pipeline.work().preview(pid)
+    if page is None:
+        return JSONResponse({"detail": "제안서를 찾을 수 없습니다"}, status_code=404)
+    return HTMLResponse(page)
+
+
+@app.get("/judgments")
+def judgments_page():
+    return spa()
+
+
+@app.get("/proposals")
+def proposals_page():
+    return spa()
 
 
 @app.get("/")

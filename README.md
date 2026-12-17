@@ -9,12 +9,16 @@
 | 경로 | 내용 |
 | --- | --- |
 | `app/margin.py` | 역산식 마진 판정. **고객 계산식이 오면 `evaluate()`만 바꾸면 됩니다.** |
+| `app/sources.py` | 데이터 출처 **교체 지점 5개**: collect(수집), find_candidates(현지 소매가), find_supplier(국내 매입가), make_proposal_doc(구글 드라이브 제안서), send_confirm_mail(대표 컨펌 메일). 지금은 샘플 데이터 |
+| `app/pipeline.py` | 배치(수집→짝찾기→판정), 판정·제안서(스냅샷)·상태 전환. **메모리에만 저장** |
 | `app/data/offers.json` | 예시 구매오퍼 9건과 공통 가정값 |
 | `app/main.py` | FastAPI 서버: API(`/api/...`, `/healthz`)와 React 빌드 결과(`app/web`) 서빙 |
 | `app/inquiries.py` | buyKOREA 인콰이어리 저장: Neon(원본) + 노션(사본) |
 | `app/bookmarklet.js` | buyKOREA 북마클릿 본문 (`/api/bookmarklet`이 앱 주소를 넣어 링크로 만듦) |
 | `frontend/` | React(Vite) 화면. 계산·저장 로직은 없고 화면과 API 호출만 |
-| `frontend/src/pages/Demo.tsx` | `/` 마진 판정 데모 |
+| `frontend/src/pages/Collect.tsx` | 화면 1 `/` 수집: 마지막 배치, 지금 실행, 요청 카드 |
+| `frontend/src/pages/Judgments.tsx` | 화면 2 `/judgments` 판정 카드·상세·판정 상수·제안서 만들기 |
+| `frontend/src/pages/Proposals.tsx` | 화면 3 `/proposals` 제안서 목록·컨펌 상태 변경 |
 | `frontend/src/pages/BuyKorea.tsx` | `/buykorea` 인콰이어리 보기·북마클릿 |
 
 배포 이미지는 `Dockerfile` 멀티스테이지로 만듭니다: 1단계에서 Node가 React를 빌드하고, 2단계 Python 이미지가 그 결과를 `app/web`에 넣어 FastAPI 하나로 서빙합니다.
@@ -38,6 +42,8 @@ pytest -q
 3. 배포: `fly deploy` → `https://<앱이름>.fly.dev`
 
 자동 배포: `fly tokens create deploy -x 999999h`로 만든 토큰을 GitHub 저장소 Settings → Secrets → Actions에 `FLY_API_TOKEN`으로 넣으면, `main`에 푸시할 때마다 테스트 후 자동 배포됩니다. 토큰이 없으면 배포 단계는 건너뜁니다.
+
+수집·판정·제안서는 서버 메모리에만 저장되어 재시작하면 초기화됩니다(데모용). 그래서 머신은 한 대만 둬야 합니다: 배포 후 `fly scale count 1`.
 
 평소엔 머신이 꺼져 있다가 접속하면 켜지므로(첫 접속 몇 초 지연) 비용이 거의 들지 않습니다.
 

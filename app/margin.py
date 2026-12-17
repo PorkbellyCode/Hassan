@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Settings(BaseModel):
@@ -99,3 +99,14 @@ def evaluate(o: Offer, s: Settings) -> Result:
         passed=pct >= s.target,
         steps=steps,
     )
+
+
+class Constants(BaseModel):
+    """PUT /api/constants 입력용: NaN·무한대·범위 밖 값은 422. (Settings 기본값은 그대로 evaluate 에서 씀)"""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+    r: float = Field(0.35, ge=0, le=0.95)
+    f: float = Field(0.12, ge=0, le=0.95)
+    b: float = Field(0.25, ge=0, le=0.95)
+    target: float = Field(20, ge=0, le=99)
+    dom: float = Field(200, ge=0, le=1_000_000)

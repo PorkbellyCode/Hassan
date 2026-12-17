@@ -1,0 +1,42 @@
+{
+  "note": "시연용 샘플. 바이어·상품·가격·매입처는 모두 가상이며 날짜는 오늘 기준 상대값(일)입니다.",
+  "countries": {
+    "미국": {"currency": "USD", "fx": 1400, "vat": 0, "tar": 0, "clr": 300, "frt": 600},
+    "일본": {"currency": "JPY", "fx": 9.3, "vat": 10, "tar": 0, "clr": 250, "frt": 400},
+    "베트남": {"currency": "VND", "fx": 0.055, "vat": 10, "tar": 20, "clr": 300, "frt": 500}
+  },
+  "requests": [
+    {"id": "s01", "source": "tradeKorea", "country": "미국", "title": "쿠션 파운데이션 (SPF 50)", "buyer": "LA 뷰티 셀렉트숍 (샘플)", "quantity": "색상 3종, 총 3,000개", "posted": -2, "due": 12,
+     "candidates": [{"product": "K-쿠션 15g 베스트셀러 3종 중앙값", "site": "Amazon", "retail_price": 32, "supplier": "국내 도매몰 A (샘플)", "buy_price": 9800, "flag": "FDA OTC(자외선차단) 등록 확인"}]},
+    {"id": "s02", "source": "buyKOREA", "country": "미국", "title": "시카 진정 세럼", "buyer": "Texas K-beauty 유통 (샘플)", "quantity": "첫 주문 2,000개", "posted": -1, "due": 20,
+     "candidates": [{"product": "시카 세럼 50ml 3종 중앙값", "site": "Amazon", "retail_price": 19, "supplier": "국내 도매몰 B (샘플)", "buy_price": 7900},
+                    {"product": "시카 세럼 30ml 3종 중앙값", "site": "Amazon", "retail_price": 16, "supplier": "국내 도매몰 A (샘플)", "buy_price": 4800}]},
+    {"id": "s03", "source": "tradeKorea", "country": "미국", "title": "헤어 트리트먼트 앰플", "buyer": "뉴저지 살롱 체인 (샘플)", "quantity": "월 1,000개", "posted": -4, "due": 6,
+     "candidates": [{"product": "헤어 앰플 10ea 세트", "site": "Amazon", "retail_price": 18, "supplier": "국내 도매몰 C (샘플)", "buy_price": 8200},
+                    {"product": "헤어 앰플 20ea 세트", "site": "Amazon", "retail_price": 26, "supplier": "국내 도매몰 C (샘플)", "buy_price": 13500},
+                    {"product": "헤어 마스크 200ml", "site": "Amazon", "retail_price": 17, "supplier": "국내 도매몰 B (샘플)", "buy_price": 7600}]},
+    {"id": "s04", "source": "buyKOREA", "country": "미국", "title": "네일 스티커 (젤 타입)", "buyer": "플로리다 잡화 도매 (샘플)", "quantity": "디자인 20종, 총 10,000장", "posted": -10, "due": -1,
+     "candidates": [{"product": "젤 네일 스티커 1팩", "site": "Amazon", "retail_price": 12, "supplier": "국내 도매몰 A (샘플)", "buy_price": 2100}]},
+    {"id": "s05", "source": "tradeKorea", "country": "일본", "title": "선크림 SPF50+ PA++++", "buyer": "오사카 드럭스토어 바이어 (샘플)", "quantity": "1,500개", "posted": -3, "due": 9,
+     "candidates": [{"product": "한국 선크림 50ml 3종 중앙값", "site": "Qoo10", "retail_price": 2480, "supplier": "국내 도매몰 B (샘플)", "buy_price": 4200, "flag": "일본 화장품 수입판매업 신고"}]},
+    {"id": "s06", "source": "buyKOREA", "country": "일본", "title": "시트 마스크팩 (대용량)", "buyer": "도쿄 버라이어티숍 (샘플)", "quantity": "30매입 1,000박스", "posted": -1, "due": 25,
+     "candidates": [{"product": "마스크팩 30매입 박스", "site": "Qoo10", "retail_price": 2980, "supplier": "국내 도매몰 C (샘플)", "buy_price": 8900},
+                    {"product": "마스크팩 10매입 박스", "site": "Qoo10", "retail_price": 1480, "supplier": "국내 도매몰 C (샘플)", "buy_price": 4100},
+                    {"product": "앰플 마스크 5매입", "site": "Qoo10", "retail_price": 1280, "supplier": "국내 도매몰 A (샘플)", "buy_price": 2300}]},
+    {"id": "s07", "source": "tradeKorea", "country": "일본", "title": "립 틴트 (글로시)", "buyer": "후쿠오카 온라인몰 (샘플)", "quantity": "색상 6종, 총 2,400개", "posted": -6, "due": 3,
+     "candidates": [{"product": "글로시 틴트 4g 3종 중앙값", "site": "Qoo10", "retail_price": 1580, "supplier": "국내 도매몰 A (샘플)", "buy_price": 3900},
+                    {"product": "벨벳 틴트 4g 3종 중앙값", "site": "Qoo10", "retail_price": 1680, "supplier": "국내 도매몰 B (샘플)", "buy_price": 2600}]},
+    {"id": "s08", "source": "buyKOREA", "country": "일본", "title": "두피 스케일링 샴푸", "buyer": "나고야 미용 재료상 (샘플)", "quantity": "500개", "posted": -2, "due": 30,
+     "candidates": []},
+    {"id": "s09", "source": "tradeKorea", "country": "베트남", "title": "미백 토너패드", "buyer": "호찌민 화장품 유통 (샘플)", "quantity": "2,000통", "posted": -2, "due": 15,
+     "candidates": [{"product": "토너패드 70매 3종 중앙값", "site": "Shopee", "retail_price": 420000, "supplier": "국내 도매몰 B (샘플)", "buy_price": 6200, "flag": "베트남 화장품 공고(DAV) 필요"}]},
+    {"id": "s10", "source": "buyKOREA", "country": "베트남", "title": "BB크림", "buyer": "하노이 뷰티 체인 (샘플)", "quantity": "3,000개", "posted": -5, "due": 10,
+     "candidates": [{"product": "BB크림 50ml 3종 중앙값", "site": "Shopee", "retail_price": 260000, "supplier": "국내 도매몰 A (샘플)", "buy_price": 5100, "flag": "베트남 화장품 공고(DAV) 필요"},
+                    {"product": "BB쿠션 15g", "site": "Shopee", "retail_price": 310000, "supplier": "국내 도매몰 C (샘플)", "buy_price": 6900},
+                    {"product": "톤업 크림 50ml", "site": "Shopee", "retail_price": 280000, "supplier": "국내 도매몰 B (샘플)", "buy_price": 6400}]},
+    {"id": "s11", "source": "tradeKorea", "country": "베트남", "title": "헤어 에센스 (손상모)", "buyer": "다낭 미용실 납품업체 (샘플)", "quantity": "1,200개", "posted": -12, "due": -3,
+     "candidates": [{"product": "헤어 에센스 100ml", "site": "Shopee", "retail_price": 250000, "supplier": "국내 도매몰 C (샘플)", "buy_price": 3500}]},
+    {"id": "s12", "source": "tradeKorea", "country": "베트남", "title": "클렌징 폼", "buyer": "껀터 생활용품 도매 (샘플)", "quantity": "5,000개", "posted": 0, "due": 21,
+     "candidates": [{"product": "클렌징 폼 150ml 3종 중앙값", "site": "Shopee", "retail_price": 289000, "supplier": "국내 도매몰 A (샘플)", "buy_price": 2400}]}
+  ]
+}
