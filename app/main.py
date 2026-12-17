@@ -12,7 +12,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from typing import Literal
+
 from . import inquiries as inq
+from . import pipeline
 from .margin import Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
@@ -135,6 +138,76 @@ def spa():
     if not page.exists():
         return HTMLResponse(NOT_BUILT)
     return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+
+class ProposalIn(BaseModel):
+    judgment_id: str
+
+
+class StatusIn(BaseModel):
+    status: Literal["초안", "컨펌 요청", "컨펌됨", "반려"]
+
+
+def _guard(fn, *a):
+    try:
+        return fn(*a)
+    except pipeline.NotFound as e:
+        return JSONResponse({"detail": str(e)}, status_code=404)
+    except pipeline.Conflict as e:
+        return JSONResponse({"detail": str(e)}, status_code=409)
+
+
+@app.get("/api/collected")
+def api_collected():
+    return pipeline.work().collected()
+
+
+@app.post("/api/batch/run")
+def api_batch_run():
+    return pipeline.work().run_batch()
+
+
+@app.get("/api/judgments")
+def api_judgments():
+    return pipeline.work().judgments_view()
+
+
+@app.put("/api/constants")
+def api_constants(body: Settings):
+    return pipeline.work().set_constants(body)
+
+
+@app.post("/api/proposals")
+def api_create_proposal(body: ProposalIn):
+    return _guard(pipeline.work().create_proposal, body.judgment_id)
+
+
+@app.get("/api/proposals")
+def api_proposals():
+    return {"items": pipeline.work().list_proposals()}
+
+
+@app.post("/api/proposals/{pid}/status")
+def api_proposal_status(pid: str, body: StatusIn):
+    return _guard(pipeline.work().set_status, pid, body.status)
+
+
+@app.get("/proposals/{pid}")
+def proposal_preview(pid: str):
+    page = pipeline.work().preview(pid)
+    if page is None:
+        return JSONResponse({"detail": "제안서를 찾을 수 없습니다"}, status_code=404)
+    return HTMLResponse(page)
+
+
+@app.get("/judgments")
+def judgments_page():
+    return spa()
+
+
+@app.get("/proposals")
+def proposals_page():
+    return spa()
 
 
 @app.get("/")
