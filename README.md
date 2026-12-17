@@ -14,7 +14,9 @@
 | `app/inquiries.py` | buyKOREA 인콰이어리 저장: Neon(원본) + 노션(사본) |
 | `app/bookmarklet.js` | buyKOREA 북마클릿 본문 (`/api/bookmarklet`이 앱 주소를 넣어 링크로 만듦) |
 | `frontend/` | React(Vite) 화면. 계산·저장 로직은 없고 화면과 API 호출만 |
-| `frontend/src/pages/Demo.tsx` | `/` 마진 판정 데모 |
+| `frontend/src/pages/Collect.tsx` | `/` 수집: 마지막 배치, 지금 실행, 요청 카드 |
+| `frontend/src/pages/Judgments.tsx` | `/judgments` 판정 카드·상세·판정 상수·제안서 만들기 |
+| `frontend/src/pages/Proposals.tsx` | `/proposals` 제안서 목록·컨펌 상태 변경 |
 | `frontend/src/pages/BuyKorea.tsx` | `/buykorea` 인콰이어리 보기·북마클릿 |
 
 배포 이미지는 `Dockerfile` 멀티스테이지로 만듭니다: 1단계에서 Node가 React를 빌드하고, 2단계 Python 이미지가 그 결과를 `app/web`에 넣어 FastAPI 하나로 서빙합니다.
