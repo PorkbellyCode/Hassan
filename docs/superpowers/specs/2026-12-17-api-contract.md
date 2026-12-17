@@ -28,5 +28,8 @@
 | `GET /`, `/judgments`, `/proposals`, `/buykorea` | React index.html |
 
 ## 교체 지점 (`app/sources.py`)
-`collect(store, today) -> (list[Request], hidden_expired: int)`, `find_candidates(req) -> list[Candidate]`, `make_proposal_doc(proposal, judgment) -> str (url)`, `send_confirm_mail(proposal) -> None`, 그리고 국가 상수 `country_params(country) -> {currency, fx, vat, tar, clr, frt}`.
-(매입가 찾기는 Candidate 안에 같이 들어오는 구조. 실제로 나눌 때는 find_candidates 안에서 find_supplier를 부르도록.)
+다섯 곳: `collect(store, today) -> (list[Request], hidden_expired: int)` 수집, `find_candidates(req) -> list[Candidate]` 현지 소매가 찾기(각 후보마다 `find_supplier`를 부름), `find_supplier(req, retail) -> (supplier, buy_price) | None` 국내 매입가 찾기, `make_proposal_doc(proposal, judgment) -> str (url)` 구글 드라이브 제안서, `send_confirm_mail(proposal) -> None` 대표 컨펌 메일.
+`country_params(country) -> {currency, fx, vat, tar, clr, frt}`는 교체 지점이 아니라 국가별 상수 도우미.
+`collect`는 buyKOREA 저장소(Neon)를 못 읽으면 경고 로그를 남기고 샘플 요청만으로 계속한다.
+`Proposal`은 만들 때 고른 후보·판정 결과를 `snapshot`으로 가지며, 미리보기(`GET /proposals/{id}`)는 이 스냅샷만 쓴다(이후 재판정·상수 변경에 안 바뀜).
+`PUT /api/constants`는 NaN·무한대·범위 밖(r·f·b 0~0.95, target 0~99, dom 0~1,000,000)이면 422.

@@ -38,7 +38,12 @@ export default function Proposals({ go }: { go: (to: string) => void }) {
           <p className="muted small">대표 컨펌을 받으면 바이어에게는 사람이 보냅니다.</p>
         </div>
       </header>
-      {err && <p className="err" role="alert">{err}</p>}
+      {err && (
+        <p className="err" role="alert">
+          {err}
+          {items === null && <button onClick={() => { setErr(""); load(); }}>다시 시도</button>}
+        </p>
+      )}
 
       <div className="sum">
         <div><b>{n("초안", "컨펌 요청")}</b><span>진행 중</span></div>

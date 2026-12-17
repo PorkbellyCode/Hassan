@@ -1,6 +1,7 @@
 """배치(수집→짝찾기→판정), 판정·제안서 기록. 데모라 메모리에만 저장합니다."""
 from __future__ import annotations
 
+import logging
 import threading
 from datetime import date, datetime, timezone
 
@@ -9,6 +10,7 @@ from pydantic import BaseModel
 from . import sources
 from .margin import Offer, Result, Settings, evaluate
 
+log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
 STATUSES = ("초안", "컨펌 요청", "컨펌됨", "반려")
 TRANSITIONS = {("초안", "컨펌 요청"), ("컨펌 요청", "컨펌됨"), ("컨펌 요청", "반려"), ("반려", "초안")}
@@ -54,6 +56,7 @@ class Proposal(BaseModel):
     status: str
     created_at: str
     updated_at: str
+    snapshot: Attempt | None = None  # 만들 때 고른 후보·판정 결과. 이후 재판정에도 바뀌지 않음
 
 
 class NotFound(Exception):
@@ -143,6 +146,7 @@ class Work:
             self.run_batch()
             return {"constants": c.model_dump(), "last_run": self.last_run.model_dump()}
 
+    # 주의: make_proposal_doc·send_confirm_mail 은 전역 락을 잡은 채 불립니다. 실제 Drive·메일 호출로 바꿀 때 느리면 모든 요청이 기다립니다.
     def create_proposal(self, judgment_id: str) -> Proposal:
         with self.lock:
             self.ensure()
@@ -157,7 +161,7 @@ class Work:
             p = Proposal(id=f"P{len(self.proposals) + 1:03d}", judgment_id=j.id, title=j.request.title,
                          country=j.request.country, buyer=j.request.buyer,
                          offer_price=j.attempts[j.chosen].result.offer_price, url="", status="초안",
-                         created_at=now, updated_at=now)
+                         created_at=now, updated_at=now, snapshot=j.attempts[j.chosen].model_copy(deep=True))
             p.url = sources.make_proposal_doc(p, j)
             self.proposals[p.id] = p
             j.proposal_id = p.id
@@ -186,8 +190,7 @@ class Work:
             p = self.proposals.get(pid)
             if p is None:
                 return None
-            j = self.judgments.get(p.judgment_id)
-            a = j.attempts[j.chosen] if j and j.chosen is not None else None
+            a = p.snapshot
             rows = [("바이어", p.buyer), ("국가", p.country), ("제안 공급가", f"{round(p.offer_price):,}원"), ("상태", p.status)]
             if a:
                 rows += [("상품", a.candidate.product), ("국내 매입처", a.candidate.supplier),

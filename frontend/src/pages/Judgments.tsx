@@ -111,7 +111,12 @@ export default function JudgmentsPage({ go }: { go: (to: string) => void }) {
           <p className="muted small">누르면 계산 과정을 볼 수 있어요.</p>
         </div>
       </header>
-      {err && <p className="err" role="alert">{err}</p>}
+      {err && (
+        <p className="err" role="alert">
+          {err}
+          {!data && <button onClick={() => { setErr(""); load(); }}>다시 시도</button>}
+        </p>
+      )}
 
       <div className="sum">
         <div className="t-ok"><b>{count("통과")}</b><span>통과</span></div>

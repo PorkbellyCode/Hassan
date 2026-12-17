@@ -135,3 +135,50 @@ def test_preview_escapes_and_routes(monkeypatch):
     t = client.get("/proposals/P001").text
     assert "<script>" not in t and "&lt;script&gt;" in t and "<b>x</b>" not in t
     assert client.get("/judgments").status_code == 200 and client.get("/proposals").status_code == 200
+
+
+def test_proposal_is_snapshot(monkeypatch):
+    fresh(monkeypatch)
+    pid = client.post("/api/proposals", json={"judgment_id": "s02"}).json()["id"]
+    before = client.get(f"/proposals/{pid}").text
+    assert "도매몰 A" in before and "4,800원" in before
+    r = client.put("/api/constants", json={"r": 0.35, "f": 0.12, "b": 0.25, "target": 10, "dom": 200})
+    assert r.status_code == 200
+    assert js()["s02"]["chosen"] == 0  # 재판정으로 다른 후보가 선택됨
+    assert client.get(f"/proposals/{pid}").text == before
+    assert client.get("/api/proposals").json()["items"][0]["snapshot"]["candidate"]["supplier"].startswith("국내 도매몰 A")
+
+
+def test_collect_survives_store_failure(monkeypatch):
+    class Broken(inq.MemoryStore):
+        def all(self):
+            raise RuntimeError("neon down")
+
+    reqs, hidden = sources.collect(Broken(), date.today())
+    assert len(reqs) == 10 and all(r.sample for r in reqs)
+    monkeypatch.setattr(m, "_store", Broken())
+    monkeypatch.setattr(pipeline, "_work", None)
+    assert client.get("/api/judgments").status_code == 200
+
+
+def test_constants_validation(monkeypatch):
+    fresh(monkeypatch)
+    ok = {"r": 0.35, "f": 0.12, "b": 0.25, "target": 20, "dom": 200}
+    for bad in ({"target": float("nan")}, {"dom": float("inf")}, {"r": 1.5}, {"target": 100}, {"dom": -1}):
+        assert client.put("/api/constants", content=__import__("json").dumps({**ok, **bad}), headers={"content-type": "application/json"}).status_code == 422
+    assert client.get("/api/judgments").status_code == 200
+    assert client.put("/api/constants", json={**ok, "target": 15}).status_code == 200
+
+
+def test_judgment_with_proposal_kept_after_expiry(monkeypatch):
+    fresh(monkeypatch)
+    w = pipeline.work()
+    pid = client.post("/api/proposals", json={"judgment_id": "s02"}).json()["id"]
+    orig = sources.collect
+    # s02 가 마감으로 수집 목록에서 빠진 상황
+    monkeypatch.setattr(sources, "collect", lambda store, today: ([r for r in orig(store, today)[0] if r.id != "s02"], 3))
+    w.run_batch()
+    assert "s02" not in js()  # 판정 목록에는 안 보임
+    assert w.judgments["s02"].proposal_id == pid  # 연결은 유지
+    assert client.get(f"/proposals/{pid}").status_code == 200
+    assert client.post("/api/proposals", json={"judgment_id": "s02"}).json()["id"] == pid

@@ -6,17 +6,17 @@ import json
 import os
 import secrets
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from typing import Literal
-
 from . import inquiries as inq
 from . import pipeline
-from .margin import Offer, Result, Settings, evaluate
+from .margin import Constants, Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
 WEB = BASE / "web"  # React(Vite) 빌드 결과: frontend/ 에서 `npm run build` 하면 생김
@@ -24,6 +24,13 @@ DATA = json.loads((BASE / "data" / "offers.json").read_text(encoding="utf-8"))
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 
 app = FastAPI(title="해외 소싱 봇 데모", docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # NaN 같은 입력값이 에러 본문에 그대로 실리면 JSON 직렬화가 깨지므로 input·ctx 는 뺌
+    errs = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errs})
 
 
 @app.middleware("http")
@@ -173,8 +180,8 @@ def api_judgments():
 
 
 @app.put("/api/constants")
-def api_constants(body: Settings):
-    return pipeline.work().set_constants(body)
+def api_constants(body: Constants):
+    return pipeline.work().set_constants(Settings(**body.model_dump()))
 
 
 @app.post("/api/proposals")
