@@ -73,53 +73,9 @@ export type SaveResult = {
   notion_errors: string[];
 };
 
-export type Verdict = "통과" | "미달" | "짝 없음";
-export type ProposalStatus = "대기" | "메일 발송" | "컨펌";
-export const PROPOSAL_STATUSES: ProposalStatus[] = ["대기", "메일 발송", "컨펌"];
-
-export type BatchRun = { at: string; collected: number; judged: number; passed: number; no_match: number };
-
-export type Collected = {
-  id: string;
-  source: "tradeKorea" | "buyKOREA";
-  title: string;
-  country: string;
-  category: string;
-  buyer: string;
-  quantity: string;
-  due: string;
-  posted: string | null;
-  url: string;
-  example: boolean;
-  verdict: Verdict | null;
-};
-
-export type Judgment = {
-  id: string;
-  item: Omit<Collected, "verdict">;
-  verdict: Verdict;
-  match: { retail_price: number; currency: string; note: string } | null;
-  result: Result | null;
-  flag: string;
-  judged_at: string;
-  proposal_id: string | null;
-};
-
-export type Proposal = {
-  id: string;
-  judgment_id: string;
-  title: string;
-  country: string;
-  buyer: string;
-  offer_price: number;
-  url: string;
-  status: ProposalStatus;
-  created_at: string;
-};
-
-async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
+async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, body === undefined ? undefined : {
-    method,
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -134,10 +90,4 @@ export const api = {
   inquiries: () => call<InquiryList>("/api/inquiries"),
   saveInquiries: (items: IncomingInquiry[]) => call<SaveResult>("/api/inquiries", { items }),
   bookmarklet: () => call<{ href: string }>("/api/bookmarklet"),
-  collected: () => call<{ last_run: BatchRun | null; items: Collected[] }>("/api/collected"),
-  runBatch: () => call<BatchRun>("/api/batch/run", {}),
-  judgments: () => call<{ last_run: BatchRun | null; target: number; items: Judgment[] }>("/api/judgments"),
-  createProposal: (judgment_id: string) => call<Proposal>("/api/proposals", { judgment_id }),
-  proposals: () => call<{ items: Proposal[] }>("/api/proposals"),
-  setProposalStatus: (id: string, status: ProposalStatus) => call<Proposal>(`/api/proposals/${encodeURIComponent(id)}`, { status }, "PATCH"),
 };

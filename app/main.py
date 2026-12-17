@@ -13,7 +13,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import inquiries as inq
-from . import pipeline as pl
 from .margin import Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
@@ -98,94 +97,6 @@ def save_inquiries(body: InquiriesIn):
     return {"storage": s.kind, "saved": len(rows), "new": new, "notion_synced": synced, "notion_enabled": notion is not None, "notion_errors": errors[:5]}
 
 
-# ---------------------------------------------------------------- 수집·판정·제안서
-
-_work: pl.Work | None = None
-
-
-def work() -> pl.Work:
-    global _work
-    if _work is None:
-        _work = pl.Work(pl.Settings(**DATA["settings"]))
-    return _work
-
-
-def _collected() -> list[pl.Collected]:
-    return pl.collected(DATA, store())
-
-
-def _ensure_batch() -> pl.Work:
-    w = work()
-    if w.last_run is None:  # 서버가 막 켜졌으면 한 번 돌려 둠
-        w.run_batch(_collected(), DATA)
-    return w
-
-
-@app.get("/api/collected")
-def list_collected():
-    w = _ensure_batch()
-    items = _collected()
-    return {"last_run": w.last_run, "items": [dict(i.model_dump(mode="json"), verdict=(w.judgments.get(i.id).verdict if i.id in w.judgments else None)) for i in items]}
-
-
-@app.post("/api/batch/run")
-def run_batch():
-    """매일 도는 수집·짝찾기·판정 배치를 지금 바로 실행합니다 (수동 실행 버튼)."""
-    return work().run_batch(_collected(), DATA)
-
-
-@app.get("/api/judgments")
-def list_judgments():
-    w = _ensure_batch()
-    order = {"통과": 0, "미달": 1, "짝 없음": 2}
-    js = sorted(w.judgments.values(), key=lambda j: (order[j.verdict], -(j.result.margin_pct if j.result else 0)))
-    return {"last_run": w.last_run, "target": w.settings.target, "items": [j.model_dump(mode="json") for j in js]}
-
-
-class ProposalIn(BaseModel):
-    judgment_id: str
-
-
-@app.post("/api/proposals")
-def create_proposal(body: ProposalIn):
-    try:
-        return work().propose(body.judgment_id)
-    except KeyError as e:
-        return JSONResponse({"detail": e.args[0]}, status_code=404)
-    except ValueError as e:
-        return JSONResponse({"detail": str(e)}, status_code=409)
-
-
-@app.get("/api/proposals")
-def list_proposals():
-    ps = sorted(work().proposals.values(), key=lambda p: p.created_at, reverse=True)
-    return {"items": [p.model_dump(mode="json") for p in ps]}
-
-
-class StatusIn(BaseModel):
-    status: pl.ProposalStatus
-
-
-@app.patch("/api/proposals/{pid}")
-def set_proposal_status(pid: str, body: StatusIn):
-    p = work().proposals.get(pid)
-    if p is None:
-        return JSONResponse({"detail": "제안서가 없습니다"}, status_code=404)
-    p.status = body.status
-    return p
-
-
-@app.get("/proposals/{pid}")
-def proposal_page(pid: str):
-    """제안서 미리보기 (나중에 구글 드라이브 문서로 바뀔 자리)."""
-    w = work()
-    p = w.proposals.get(pid)
-    j = w.judgments.get(p.judgment_id) if p else None
-    if p is None or j is None or j.result is None or j.match is None:
-        return HTMLResponse("<p>제안서를 찾을 수 없습니다. 서버가 다시 시작되면 예시 제안서는 사라집니다.</p>", status_code=404)
-    return HTMLResponse(pl.proposal_html(p, j))
-
-
 _BOOKMARKLET = "\n".join(
     line for line in (BASE / "bookmarklet.js").read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("//")
 )
@@ -233,16 +144,6 @@ def index():
 
 @app.get("/buykorea")
 def buykorea_page():
-    return spa()
-
-
-@app.get("/judgments")
-def judgments_page():
-    return spa()
-
-
-@app.get("/proposals")
-def proposals_page():
     return spa()
 
 
