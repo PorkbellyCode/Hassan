@@ -1,62 +1,68 @@
-"""배치(수집→짝찾기→판정), 판정·제안서 기록. 데모라 메모리에만 저장합니다."""
+"""배치(수집→자료 찾기), 제안서 기록. 판정은 사람이 수작업으로 합니다. 데모라 메모리에만 저장합니다."""
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from datetime import date, datetime, timezone
+from html import escape as e
 
 from pydantic import BaseModel
 
-from . import sources
-from .margin import Offer, Result, Settings, evaluate
+from . import references, sources
 
 log = logging.getLogger(__name__)
-MAX_ATTEMPTS = 3
+MAX_MATERIALS = 3
 STATUSES = ("초안", "컨펌 요청", "컨펌됨", "반려")
 TRANSITIONS = {("초안", "컨펌 요청"), ("컨펌 요청", "컨펌됨"), ("컨펌 요청", "반려"), ("반려", "초안")}
+COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+NOTE = "샘플 초안입니다. 실제 제안서가 아니며 가상의 데이터입니다."
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class Attempt(BaseModel):
-    candidate: sources.Candidate
-    result: Result
+class Research(BaseModel):
+    """요청 하나에 대해 에이전트가 모은 자료."""
 
-
-class Judgment(BaseModel):
-    id: str
+    id: str  # = 요청 id
     request: sources.Request
-    verdict: str  # 통과 | 미달 | 짝 없음
-    attempts: list[Attempt]
-    chosen: int | None
+    materials: list[sources.Candidate]
     proposal_id: str | None = None
-    judged_at: str
+    collected_at: str
 
 
 class BatchRun(BaseModel):
     at: str
     collected: int
     hidden_expired: int
-    judged: int
-    passed: int
-    failed: int
-    no_match: int
+    with_materials: int
+    no_materials: int
+
+
+class Snapshot(BaseModel):
+    """제안서를 만들 때의 요청·자료·참고 자료 분석. 이후 재수집·참고 자료 삭제에도 바뀌지 않음."""
+
+    request: sources.Request
+    materials: list[sources.Candidate]
+    reference: references.RefAnalysis | None = None
 
 
 class Proposal(BaseModel):
     id: str
-    judgment_id: str
+    request_id: str
     title: str
     country: str
     buyer: str
-    offer_price: float
+    offer_price: float | None = None  # 사람이 판정 후 넣는 제안 공급가(원)
+    reference_id: str | None = None
+    reference_name: str | None = None
     url: str
     status: str
     created_at: str
     updated_at: str
-    snapshot: Attempt | None = None  # 만들 때 고른 후보·판정 결과. 이후 재판정에도 바뀌지 않음
+    snapshot: Snapshot | None = None
 
 
 class NotFound(Exception):
@@ -67,51 +73,41 @@ class Conflict(Exception):
     pass
 
 
-def judge(req: sources.Request, settings: Settings) -> tuple[str, list[Attempt], int | None]:
-    """후보를 순서대로 최대 3개 시도. 처음 통과한 후보에서 멈춤."""
-    cands = sources.find_candidates(req)[:MAX_ATTEMPTS]
-    if not cands:
-        return "짝 없음", [], None
-    p = sources.country_params(req.country)
-    attempts: list[Attempt] = []
-    for i, c in enumerate(cands):
-        offer = Offer(id=req.id, p=c.retail_price, fx=p["fx"], vat=p["vat"], tar=p["tar"], clr=p["clr"], frt=p["frt"],
-                      buy=c.buy_price, cur=c.currency)
-        attempts.append(Attempt(candidate=c, result=evaluate(offer, settings)))
-        if attempts[-1].result.passed:
-            return "통과", attempts, i
-    return "미달", attempts, len(attempts) - 1
+def _won(v: float) -> str:
+    return f"{round(v):,}원"
+
+
+def _font(name: str) -> str:
+    return re.sub(r"[\"';{}<>\\\n\r]", "", name).strip()
 
 
 class Work:
     def __init__(self, store_fn, today_fn=date.today):
         self.store_fn = store_fn
         self.today_fn = today_fn
-        self.constants = Settings()
         self.last_run: BatchRun | None = None
         self.items: list[sources.Request] = []
-        self.judgments: dict[str, Judgment] = {}
+        self.research: dict[str, Research] = {}
         self.proposals: dict[str, Proposal] = {}
         self.lock = threading.RLock()
 
     def run_batch(self) -> BatchRun:
         with self.lock:
             reqs, hidden = sources.collect(self.store_fn(), self.today_fn())
-            old = self.judgments
+            old = self.research
             self.items = reqs
-            self.judgments = {}
+            self.research = {}
             for r in reqs:
-                verdict, attempts, chosen = judge(r, self.constants)
-                self.judgments[r.id] = Judgment(
-                    id=r.id, request=r, verdict=verdict, attempts=attempts, chosen=chosen,
-                    proposal_id=old[r.id].proposal_id if r.id in old else None, judged_at=_now())
-            # 제안서가 이미 있는 판정은 수집 목록에서 빠져도(예: 마감) 연결을 잃지 않게 보관
-            for j in old.values():
-                if j.proposal_id and j.id not in self.judgments:
-                    self.judgments[j.id] = j
-            vs = [self.judgments[r.id].verdict for r in reqs]
-            self.last_run = BatchRun(at=_now(), collected=len(reqs), hidden_expired=hidden, judged=len(reqs),
-                                     passed=vs.count("통과"), failed=vs.count("미달"), no_match=vs.count("짝 없음"))
+                self.research[r.id] = Research(
+                    id=r.id, request=r, materials=sources.find_candidates(r)[:MAX_MATERIALS],
+                    proposal_id=old[r.id].proposal_id if r.id in old else None, collected_at=_now())
+            # 제안서가 이미 있는 자료는 수집 목록에서 빠져도(예: 마감) 연결을 잃지 않게 보관
+            for x in old.values():
+                if x.proposal_id and x.id not in self.research:
+                    self.research[x.id] = x
+            n = sum(1 for r in reqs if self.research[r.id].materials)
+            self.last_run = BatchRun(at=_now(), collected=len(reqs), hidden_expired=hidden,
+                                     with_materials=n, no_materials=len(reqs) - n)
             return self.last_run
 
     def ensure(self) -> None:
@@ -123,48 +119,34 @@ class Work:
         with self.lock:
             self.ensure()
             reqs = sorted(self.items, key=lambda r: (r.posted is not None, r.posted or date.min, r.id), reverse=True)
-            items = [{**r.model_dump(mode="json"), "verdict": self.judgments[r.id].verdict} for r in reqs]
-            return {"last_run": self.last_run.model_dump(), "hidden_expired": self.last_run.hidden_expired, "items": items}
-
-    def judgments_view(self) -> dict:
-        with self.lock:
-            self.ensure()
-            order = {"통과": 0, "미달": 1, "짝 없음": 2}
-
-            def key(j: Judgment):
-                pct = j.attempts[j.chosen].result.margin_pct if j.chosen is not None else 0
-                return (order[j.verdict], -pct, j.id)
-
-            live = {r.id for r in self.items}
-            js = sorted((j for j in self.judgments.values() if j.id in live), key=key)
-            return {"last_run": self.last_run.model_dump(), "constants": self.constants.model_dump(),
-                    "items": [j.model_dump(mode="json") for j in js]}
-
-    def set_constants(self, c: Settings) -> dict:
-        with self.lock:
-            self.constants = c
-            self.run_batch()
-            return {"constants": c.model_dump(), "last_run": self.last_run.model_dump()}
+            return {"last_run": self.last_run.model_dump(), "hidden_expired": self.last_run.hidden_expired,
+                    "items": [self.research[r.id].model_dump(mode="json") for r in reqs]}
 
     # 주의: make_proposal_doc·send_confirm_mail 은 전역 락을 잡은 채 불립니다. 실제 Drive·메일 호출로 바꿀 때 느리면 모든 요청이 기다립니다.
-    def create_proposal(self, judgment_id: str) -> Proposal:
+    def create_proposal(self, request_id: str, offer_price: float | None = None, reference_id: str | None = None) -> Proposal:
         with self.lock:
             self.ensure()
-            j = self.judgments.get(judgment_id)
-            if j is None:
-                raise NotFound("판정을 찾을 수 없습니다")
-            if j.proposal_id:
-                return self.proposals[j.proposal_id]
-            if j.verdict != "통과":
-                raise Conflict("통과한 판정만 제안서를 만들 수 있습니다")
+            x = self.research.get(request_id)
+            if x is None:
+                raise NotFound("요청을 찾을 수 없습니다")
+            if x.proposal_id:
+                return self.proposals[x.proposal_id]
+            ref = None
+            if reference_id is not None:
+                ref = references.store().get(reference_id)
+                if ref is None:
+                    raise NotFound("참고 자료를 찾을 수 없습니다")
             now = _now()
-            p = Proposal(id=f"P{len(self.proposals) + 1:03d}", judgment_id=j.id, title=j.request.title,
-                         country=j.request.country, buyer=j.request.buyer,
-                         offer_price=j.attempts[j.chosen].result.offer_price, url="", status="초안",
-                         created_at=now, updated_at=now, snapshot=j.attempts[j.chosen].model_copy(deep=True))
-            p.url = sources.make_proposal_doc(p, j)
+            p = Proposal(id=f"P{len(self.proposals) + 1:03d}", request_id=x.id, title=x.request.title,
+                         country=x.request.country, buyer=x.request.buyer, offer_price=offer_price,
+                         reference_id=ref.id if ref else None, reference_name=ref.name if ref else None,
+                         url="", status="초안", created_at=now, updated_at=now,
+                         snapshot=Snapshot(request=x.request.model_copy(deep=True),
+                                           materials=[c.model_copy(deep=True) for c in x.materials],
+                                           reference=ref.analysis.model_copy(deep=True) if ref else None))
+            p.url = sources.make_proposal_doc(p, x, ref)
             self.proposals[p.id] = p
-            j.proposal_id = p.id
+            x.proposal_id = p.id
             return p
 
     def list_proposals(self) -> list[Proposal]:
@@ -185,25 +167,82 @@ class Work:
             return p
 
     def preview(self, pid: str) -> str | None:
-        from html import escape as e
+        """미리보기 HTML. 스냅샷만 씀. 참고 자료 분석이 있으면 슬라이드 제목 순서를 목차로, 첫 색·글꼴을 스타일로."""
         with self.lock:
             p = self.proposals.get(pid)
             if p is None:
                 return None
-            a = p.snapshot
-            rows = [("바이어", p.buyer), ("국가", p.country), ("제안 공급가", f"{round(p.offer_price):,}원"), ("상태", p.status)]
-            if a:
-                rows += [("상품", a.candidate.product), ("국내 매입처", a.candidate.supplier),
-                         ("국내 매입가", f"{round(a.candidate.buy_price):,}원"), ("예상 마진", f"{a.result.margin_pct:.1f}%")]
-                if a.candidate.flag:
-                    rows.append(("규제 메모", a.candidate.flag))
-            body = "".join(f"<tr><th>{e(k)}</th><td>{e(str(v))}</td></tr>" for k, v in rows)
+            s = p.snapshot
+            req = s.request if s else None
+            mats = s.materials if s else []
+            ref = s.reference if s else None
+
+            def table(rows):
+                return "<table>" + "".join(f"<tr><th>{e(k)}</th><td>{e(str(v))}</td></tr>" for k, v in rows) + "</table>"
+
+            price = _won(p.offer_price) if p.offer_price is not None else "미정(사람이 판정 후 입력)"
+            overview = table([("바이어", p.buyer), ("국가", p.country), ("수량", req.quantity if req else ""),
+                              ("제안 공급가", price), ("상태", p.status)])
+            if mats:
+                head = "".join(f"<th>{e(h)}</th>" for h in ("상품", "사이트", "현지 소매가", "매입처", "매입가", "규제 메모"))
+                body = "".join(
+                    "<tr>" + "".join(f"<td>{e(str(v))}</td>" for v in (
+                        c.product, c.site, f"{c.retail_price:,g} {c.currency}", c.supplier, _won(c.buy_price), c.flag or "-")) + "</tr>"
+                    for c in mats)
+                materials = f'<table class="grid"><tr>{head}</tr>{body}</table>'
+            else:
+                materials = "<p>모은 자료가 없습니다.</p>"
+            flags = [c.flag for c in mats if c.flag]
+            memo = "<ul>" + "".join(f"<li>{e(f)}</li>" for f in flags) + "</ul>" if flags else "<p>규제 메모 없음</p>"
+            fillers = {"overview": overview, "materials": materials, "memo": memo,
+                       "price": table([("제안 공급가", price), ("수량", req.quantity if req else "")])}
+            ph = '<p class="ph">이 부분은 실제 제안서를 만들 때 채워집니다.</p>'
+            if ref and ref.slides:
+                titles = list(ref.slides)
+                used: set[str] = set()
+                bodies = []
+                for t in titles:  # 슬라이드 제목의 낱말로 어떤 자료를 넣을지 고름. 맞는 게 없으면 자리표시
+                    k = _section_kind(t)
+                    bodies.append(fillers[k] if k and k not in used else ph)
+                    if k:
+                        used.add(k)
+                intro = overview if "overview" not in used else ""
+                rest = [fillers[k] for k in ("materials", "memo") if k not in used]
+                if rest:  # 맞는 슬라이드가 없어도 모은 자료는 빠뜨리지 않음
+                    titles.append("부록 · 모은 자료")
+                    bodies.append("".join(rest))
+            else:
+                titles, bodies, intro = ["제안 개요", "자료", "규제 메모"], [overview, materials, memo], ""
+            toc = "".join(f'<li><a href="#s{i + 1}">{e(t)}</a></li>' for i, t in enumerate(titles))
+            secs = "".join(f'<section id="s{i + 1}"><h2>{e(t)}</h2>{b}</section>' for i, (t, b) in enumerate(zip(titles, bodies)))
+            accent = ref.colors[0] if ref and ref.colors and COLOR_RE.match(ref.colors[0]) else "#ff4a1c"
+            font = _font(ref.fonts[0]) if ref and ref.fonts else ""
+            family = f'"{font}",sans-serif' if font else "sans-serif"
+            src = f'<p class="src">참고 자료: {e(p.reference_name)}</p>' if p.reference_name else ""
             return (f'<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                     f"<title>{e(p.title)} 제안서</title>"
-                    "<style>body{font-family:sans-serif;max-width:560px;margin:2rem auto;padding:0 1rem}th{text-align:left;padding:.4rem 1rem .4rem 0}"
-                    ".note{background:#fff4e5;padding:.6rem;border-radius:6px}</style>"
-                    f"<p class=note>샘플 초안입니다. 실제 제안서가 아니며 가상의 데이터입니다.</p><h1>{e(p.title)}</h1>"
-                    f"<p>제안서 {e(p.id)}</p><table>{body}</table></html>")
+                    f"<style>body{{font-family:{family};max-width:720px;margin:2rem auto;padding:0 1rem}}"
+                    f"h1,h2{{color:{accent}}}h2{{border-bottom:2px solid {accent};padding-bottom:.2rem}}"
+                    "th{text-align:left;padding:.4rem 1rem .4rem 0}.grid{border-collapse:collapse}.grid td,.grid th{border:1px solid #ddd;padding:.3rem .5rem}"
+                    ".note{background:#fff4e5;padding:.6rem;border-radius:6px}.ph,.src{color:#888}</style>"
+                    f"<p class=note>{NOTE}</p><h1>{e(p.title)}</h1><p>제안서 {e(p.id)}</p>{src}"
+                    f"{intro}<nav><h2>목차</h2><ol>{toc}</ol></nav>{secs}</html>")
+
+
+_KINDS = (  # 위에서부터 먼저 맞는 것. "제품 가격"은 가격으로
+    ("price", ("price", "pricing", "term", "quote", "offer", "가격", "단가", "조건", "견적", "공급가")),
+    ("materials", ("market", "product", "lineup", "item", "시장", "제품", "상품", "라인업", "자료")),
+    ("memo", ("regulat", "certif", "compliance", "규제", "인증", "허가")),
+    ("overview", ("overview", "summary", "proposal", "개요", "요약", "제안")),
+)
+
+
+def _section_kind(title: str) -> str | None:
+    t = title.lower()
+    for kind, words in _KINDS:
+        if any(w in t for w in words):
+            return kind
+    return None
 
 
 _work: Work | None = None

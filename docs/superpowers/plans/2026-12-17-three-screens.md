@@ -1,3 +1,5 @@
+> 2026-12-19 두 단계 구성(docs/superpowers/specs/2026-12-19-*)으로 대체됨. 기록용.
+
 # 수집 · 판정 · 제안서 세 화면 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

@@ -1,5 +1,6 @@
-"""데이터 출처 교체 지점 5개: collect(수집), find_candidates(현지 소매가), find_supplier(국내 매입가),
-make_proposal_doc(구글 드라이브 제안서), send_confirm_mail(대표 컨펌 메일).
+"""데이터 출처 교체 지점 5개: collect(수집), find_candidates(자료 찾기: 현지 소매가 후보), find_supplier(국내 매입가),
+make_proposal_doc(참고 자료를 닮은 구글 드라이브 제안서), send_confirm_mail(대표 컨펌 메일).
+에이전트는 자료수집·제안서 작성 두 단계만 맡고, 판정(마진·규제 통과 여부)은 사람이 수작업으로 합니다.
 (country_params 는 교체 지점이 아니라 국가별 상수 도우미입니다.)
 
 지금은 샘플 데이터(app/data/sample-batch.json)로 돌립니다. 계약이 확정되면 아래 함수만 실제 로직으로 바꾸면 되고,
@@ -39,7 +40,7 @@ class Request(BaseModel):
 
 
 class Candidate(BaseModel):
-    """현지 소매가 짝 + 국내 매입가."""
+    """에이전트가 모은 자료 한 건(API에서는 Material): 현지 소매가 후보 + 국내 매입처·매입가 + 규제 메모."""
 
     product: str
     site: str
@@ -80,10 +81,11 @@ def collect(store: inq.Store, today: date) -> tuple[list[Request], int]:
 
 
 def find_candidates(req: Request) -> list[Candidate]:
-    """[교체 지점 2] 현지 소매가 찾기 (최대 3개, 첫 번째가 가장 유력).
+    """[교체 지점 2] 자료 찾기: 요청 하나에 대한 자료 (최대 3개, 첫 번째가 가장 유력). 판정은 하지 않음.
 
-    지금: 샘플 데이터의 후보(상품·사이트·현지 소매가)를 돌려줌. 샘플이 아닌 요청은 [].
-    실제: 현지 쇼핑몰(Amazon·Qoo10·Shopee 등)에서 같은 상품을 찾고, 각 상품마다 find_supplier 로 국내 매입가를 붙임.
+    지금: 샘플 데이터의 후보(상품·사이트·현지 소매가·규제 메모)를 돌려줌. 샘플이 아닌 요청은 [].
+    실제: 현지 쇼핑몰(Amazon·Qoo10·Shopee 등)에서 같은 상품을 찾고, 각 상품마다 find_supplier 로 국내 매입가를 붙이고
+    규제 메모(성분·인증 등)를 채움. 사람이 이 자료를 보고 직접 판정합니다.
     """
     if not req.sample:
         return []
@@ -116,11 +118,14 @@ def find_supplier(req: Request, retail: dict) -> tuple[str, float] | None:
     return None
 
 
-def make_proposal_doc(proposal, judgment) -> str:
+def make_proposal_doc(proposal, research, reference) -> str:
     """[교체 지점 4] 제안서 문서 만들기 → 링크를 돌려줌.
 
+    proposal: pipeline.Proposal (snapshot 에 요청·자료·참고 자료 분석, offer_price 는 사람이 넣은 제안 공급가 또는 None)
+    research: pipeline.Research, reference: references.Reference 또는 None (원본 파일은 references.store().file(id))
     지금: 이 앱의 미리보기 주소 "/proposals/{id}".
-    실제: 제안서를 구글 드라이브 문서로 만들고 그 공유 링크를 돌려줌.
+    실제: 참고 자료 .pptx 를 템플릿으로 python-pptx 등으로 같은 구성(슬라이드 순서)·디자인(테마 색·글꼴)의
+    제안서 PPT를 만들어 구글 드라이브에 올리고 그 공유 링크를 돌려줌. 참고 자료가 없으면 기본 양식.
     """
     return f"/proposals/{proposal.id}"
 

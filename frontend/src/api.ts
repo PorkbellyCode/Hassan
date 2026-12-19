@@ -1,47 +1,4 @@
-// 서버(FastAPI)와 주고받는 값의 모양. 계산은 모두 서버가 합니다.
-
-export type Settings = { r: number; f: number; b: number; target: number; dom: number };
-
-export type Offer = {
-  id: string;
-  cty: string;
-  cat: string;
-  buyer: string;
-  src: string;
-  due: string;
-  item: string;
-  qty: string;
-  cmp: string;
-  cur: string;
-  p: number;
-  fx: number;
-  vat?: number;
-  tar?: number;
-  clr?: number;
-  frt?: number;
-  buy: number;
-  loss?: number;
-  flag?: string;
-  r?: number;
-  f?: number;
-  b?: number;
-};
-
-export type Step = { label: string; value: number; note: string };
-
-export type Result = {
-  id: string;
-  retail_krw: number;
-  fob_cap: number;
-  cost: number;
-  margin: number;
-  margin_pct: number;
-  offer_price: number;
-  passed: boolean;
-  steps: Step[];
-};
-
-export type OffersData = { settings: Settings; categories: Record<string, string>; offers: Offer[] };
+// 서버(FastAPI)와 주고받는 값의 모양. 판정은 사람이 직접 하고, 서버는 자료 수집·제안서만 맡습니다.
 
 export type Inquiry = {
   sn: number;
@@ -73,7 +30,6 @@ export type SaveResult = {
   notion_errors: string[];
 };
 
-export type Verdict = "통과" | "미달" | "짝 없음";
 export type Source = "buyKOREA" | "tradeKorea";
 export type ProposalStatus = "초안" | "컨펌 요청" | "컨펌됨" | "반려";
 
@@ -91,7 +47,8 @@ export type Request = {
   sample: boolean;
 };
 
-export type Candidate = {
+/** 에이전트가 모은 자료 한 건 (현지 소매가 후보 + 국내 매입처) */
+export type Material = {
   product: string;
   site: string;
   currency: string;
@@ -101,48 +58,62 @@ export type Candidate = {
   flag: string;
 };
 
-export type Attempt = { candidate: Candidate; result: Result };
+export type Research = {
+  id: string;
+  request: Request;
+  materials: Material[];
+  proposal_id: string | null;
+  collected_at: string;
+};
 
 export type BatchRun = {
   at: string;
   collected: number;
   hidden_expired: number;
-  judged: number;
-  passed: number;
-  failed: number;
-  no_match: number;
+  with_materials: number;
+  no_materials: number;
 };
 
-export type Judgment = {
+export type Collected = { last_run: BatchRun | null; hidden_expired: number; items: Research[] };
+
+export type RefAnalysis = { slides: string[]; colors: string[]; fonts: string[] };
+
+export type Reference = {
   id: string;
-  request: Request;
-  verdict: Verdict;
-  attempts: Attempt[];
-  chosen: number | null;
-  proposal_id: string | null;
-  judged_at: string;
+  name: string;
+  kind: "pptx" | "pdf" | "docx" | "image";
+  size: number;
+  uploaded_at: string;
+  analysis: RefAnalysis;
 };
-
-export type Collected = {
-  last_run: BatchRun | null;
-  hidden_expired: number;
-  items: (Request & { verdict: Verdict | null })[];
-};
-
-export type Judgments = { last_run: BatchRun | null; constants: Settings; items: Judgment[] };
 
 export type Proposal = {
   id: string;
-  judgment_id: string;
+  request_id: string;
   title: string;
   country: string;
   buyer: string;
-  offer_price: number;
+  offer_price: number | null;
+  reference_id: string | null;
+  reference_name: string | null;
   url: string;
   status: ProposalStatus;
   created_at: string;
   updated_at: string;
 };
+
+/** 서버가 돌려준 HTTP 상태를 같이 담아 둔 오류 (413·415 등 구분용) */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(data ? JSON.stringify(data).slice(0, 200) : String(res.status), res.status);
+  return data as T;
+}
 
 async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
   const res = await fetch(path, body === undefined ? undefined : {
@@ -150,23 +121,28 @@ async function call<T>(path: string, body?: unknown, method = "POST"): Promise<T
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data ? JSON.stringify(data).slice(0, 200) : String(res.status));
-  return data as T;
+  return parse<T>(res);
 }
 
 export const api = {
-  offers: () => call<OffersData>("/api/offers"),
-  evaluate: (settings: Settings, offers: Offer[]) => call<Result[]>("/api/evaluate", { settings, offers }),
   inquiries: () => call<InquiryList>("/api/inquiries"),
   saveInquiries: (items: IncomingInquiry[]) => call<SaveResult>("/api/inquiries", { items }),
   collected: () => call<Collected>("/api/collected"),
   runBatch: () => call<BatchRun>("/api/batch/run", {}),
-  judgments: () => call<Judgments>("/api/judgments"),
-  putConstants: (c: Settings) => call<{ constants: Settings; last_run: BatchRun | null }>("/api/constants", c, "PUT"),
-  createProposal: (judgment_id: string) => call<Proposal>("/api/proposals", { judgment_id }),
+  createProposal: (request_id: string, offer_price: number | null, reference_id: string | null) =>
+    call<Proposal>("/api/proposals", { request_id, offer_price, reference_id }),
   proposals: () => call<{ items: Proposal[] }>("/api/proposals"),
   setProposalStatus: (id: string, status: ProposalStatus) =>
     call<Proposal>(`/api/proposals/${encodeURIComponent(id)}/status`, { status }),
+  references: () => call<{ items: Reference[] }>("/api/references"),
+  uploadReference: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    // Content-Type은 브라우저가 boundary와 함께 붙이게 둡니다.
+    return fetch("/api/references", { method: "POST", body: fd }).then((r) => parse<Reference>(r));
+  },
+  deleteReference: (id: string) =>
+    fetch(`/api/references/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) => parse<{ ok: true }>(r)),
+  refFileUrl: (id: string) => `/api/references/${encodeURIComponent(id)}/file`,
   bookmarklet: () => call<{ href: string }>("/api/bookmarklet"),
 };

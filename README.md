@@ -1,24 +1,25 @@
 # 해외 소싱 봇 데모
 
-중국·일본·미국 바이어의 구매오퍼(RFQ)를 현지 소매가와 짝짓고, 소매가에서 거꾸로 계산해 공급가 상한(FOB)과 마진을 판정하는 데모입니다. 수집 → 짝짓기 → 판정 → 제안서 초안 → 대표 컨펌 → 주간 브리핑까지 한 사이클을 버튼으로 시연합니다. 휴대폰 화면 기준으로 맞췄고, 홈 화면에 추가할 수 있습니다.
+미국·일본·베트남 바이어의 구매오퍼(RFQ)를 모으고, 요청마다 현지 소매가·국내 매입처·규제 메모 같은 자료를 붙여 보여 주는 데모입니다. 에이전트는 **자료수집**과 **제안서 작성** 두 단계만 하고, 판정(마진·규제 통과 여부)은 사람이 직접 합니다(2026-12-19 변경). 제안서는 고객이 올린 기존 제안서 PPT의 구성·테마 색·글꼴을 참고해 만듭니다. 휴대폰 화면 기준이고, 홈 화면에 추가할 수 있습니다.
 
-> 모든 데이터와 계산식은 시연용 예시입니다. 실제 계산식과 판정 기준은 수주 확정 뒤 고객에게 받아 교체합니다.
+> 모든 데이터는 시연용 예시입니다. 실제 수집 출처·매입처·제안서 양식은 수주 확정 뒤 고객에게 받아 교체합니다.
 
 ## 구조
 
 | 경로 | 내용 |
 | --- | --- |
-| `app/margin.py` | 역산식 마진 판정. **고객 계산식이 오면 `evaluate()`만 바꾸면 됩니다.** |
-| `app/sources.py` | 데이터 출처 **교체 지점 5개**: collect(수집), find_candidates(현지 소매가), find_supplier(국내 매입가), make_proposal_doc(구글 드라이브 제안서), send_confirm_mail(대표 컨펌 메일). 지금은 샘플 데이터 |
-| `app/pipeline.py` | 배치(수집→짝찾기→판정), 판정·제안서(스냅샷)·상태 전환. **메모리에만 저장** |
+| `app/margin.py` | 역산식 마진 계산(예시). 판정을 사람이 하게 되면서 화면에서는 안 쓰지만, 나중에 참고용 계산이 필요할 때를 위해 `/api/evaluate`와 함께 남겨 둠 |
+| `app/sources.py` | 데이터 출처 **교체 지점 5개**: collect(수집), find_candidates(자료 찾기: 현지 소매가), find_supplier(국내 매입가), make_proposal_doc(참고 PPT를 템플릿으로 제안서 만들기 → 구글 드라이브), send_confirm_mail(대표 컨펌 메일). 지금은 샘플 데이터 |
+| `app/pipeline.py` | 배치(수집→자료 찾기), 제안서(스냅샷)·상태 전환·미리보기. **메모리에만 저장** |
+| `app/references.py` | 참고 자료(PPT·PDF·워드·이미지) 보관함과 PPTX 분석(슬라이드 제목 순서·테마 색·글꼴). **메모리에만 저장**, 파일당 20MB·최대 20개 |
 | `app/data/offers.json` | 예시 구매오퍼 9건과 공통 가정값 |
 | `app/main.py` | FastAPI 서버: API(`/api/...`, `/healthz`)와 React 빌드 결과(`app/web`) 서빙 |
 | `app/inquiries.py` | buyKOREA 인콰이어리 저장: Neon(원본) + 노션(사본) |
 | `app/bookmarklet.js` | buyKOREA 북마클릿 본문 (`/api/bookmarklet`이 앱 주소를 넣어 링크로 만듦) |
 | `frontend/` | React(Vite) 화면. 계산·저장 로직은 없고 화면과 API 호출만 |
-| `frontend/src/pages/Collect.tsx` | 화면 1 `/` 수집: 마지막 배치, 지금 실행, 요청 카드 |
-| `frontend/src/pages/Judgments.tsx` | 화면 2 `/judgments` 판정 카드·상세·판정 상수·제안서 만들기 |
-| `frontend/src/pages/Proposals.tsx` | 화면 3 `/proposals` 제안서 목록·컨펌 상태 변경 |
+| `frontend/src/pages/Collect.tsx` | 화면 1 `/` 수집: 지금 실행, 요청 카드, 펼치면 모은 자료와 제안서 만들기(공급가·참고 자료 선택) |
+| `frontend/src/pages/Proposals.tsx` | 화면 2 `/proposals` 참고 자료 보관함 + 제안서 목록·컨펌 상태 변경 |
+| `frontend/src/pages/References.tsx` | 참고 자료 올리기·목록·삭제 (제안서 화면 안) |
 | `frontend/src/pages/BuyKorea.tsx` | `/buykorea` 인콰이어리 보기·북마클릿 |
 
 배포 이미지는 `Dockerfile` 멀티스테이지로 만듭니다: 1단계에서 Node가 React를 빌드하고, 2단계 Python 이미지가 그 결과를 `app/web`에 넣어 FastAPI 하나로 서빙합니다.
@@ -43,7 +44,7 @@ pytest -q
 
 자동 배포: `fly tokens create deploy -x 999999h`로 만든 토큰을 GitHub 저장소 Settings → Secrets → Actions에 `FLY_API_TOKEN`으로 넣으면, `main`에 푸시할 때마다 테스트 후 자동 배포됩니다. 토큰이 없으면 배포 단계는 건너뜁니다.
 
-수집·판정·제안서는 서버 메모리에만 저장되어 재시작하면 초기화됩니다(데모용). 그래서 머신은 한 대만 둬야 합니다: 배포 후 `fly scale count 1`.
+수집 결과·제안서·참고 자료는 서버 메모리에만 저장되어 재시작하면 초기화됩니다(데모용). 그래서 머신은 한 대만 둬야 합니다: 배포 후 `fly scale count 1`.
 
 평소엔 머신이 꺼져 있다가 접속하면 켜지므로(첫 접속 몇 초 지연) 비용이 거의 들지 않습니다.
 

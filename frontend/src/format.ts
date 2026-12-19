@@ -1,5 +1,3 @@
-import type { Verdict } from "./api";
-
 /** 2026-12-17 → 12.17 */
 export const md = (d: string | null) => (d ? `${d.slice(5, 7)}.${d.slice(8, 10)}` : "");
 
@@ -16,8 +14,12 @@ export function when(iso: string | null | undefined) {
 export const day = (iso: string | null | undefined) => when(iso).slice(0, 5);
 
 export const won = (n: number) => Math.round(n).toLocaleString("ko-KR") + "원";
-export const pct = (n: number) => Math.round(n) + "%";
-export const tone = (v: Verdict | null | undefined) => (v === "통과" ? "t-ok" : v === "미달" ? "t-no" : "t-mut");
+
+/** 바이트 → "820KB", "3.4MB" */
+export function size(bytes: number) {
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + "KB";
+  return (bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, "") + "MB";
+}
 
 export const errText = (e: unknown) => {
   const m = (e as Error)?.message ?? "";
