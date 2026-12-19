@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Proposal, type ProposalStatus } from "../api";
-import { day, errText } from "../format";
+import { day, errText, won } from "../format";
+import References from "./References";
 
 const TONE: Record<ProposalStatus, string> = { 초안: "t-mut", "컨펌 요청": "t-wait", 컨펌됨: "t-ok", 반려: "t-no" };
 
@@ -51,12 +52,15 @@ export default function Proposals({ go }: { go: (to: string) => void }) {
         <div className="t-no"><b>{n("반려")}</b><span>반려</span></div>
       </div>
 
+      <References />
+
+      <h2 className="sec">만든 제안서</h2>
       {items === null && !err && <p className="empty">불러오는 중…</p>}
       {items?.length === 0 && (
         <p className="empty">
-          아직 만든 제안서가 없어요. 판정 화면에서 통과한 건의 제안서를 만들 수 있어요.
+          아직 만든 제안서가 없어요. 수집 화면에서 요청을 펼쳐 자료를 보고 직접 판정한 뒤 제안서를 만들 수 있어요.
           <br />
-          <a href="/judgments" onClick={(e) => { e.preventDefault(); go("/judgments"); }}>판정 화면으로</a>
+          <a href="/" onClick={(e) => { e.preventDefault(); go("/"); }}>수집 화면으로</a>
         </p>
       )}
       <ul className="cards">
@@ -68,6 +72,10 @@ export default function Proposals({ go }: { go: (to: string) => void }) {
                 <div className="c-main">
                   <b>{p.title}</b>
                   <span className="muted small">{p.country} · {p.buyer} · <span className="nw">생성 {day(p.created_at)}</span></span>
+                  <span className="small">
+                    {p.offer_price !== null ? <>제안 공급가 <b className="nw">{won(p.offer_price)}</b></> : <span className="muted">공급가 미정</span>}
+                    {p.reference_name && <span className="muted"> · 참고: {p.reference_name}</span>}
+                  </span>
                 </div>
                 <span className={`badge ${TONE[p.status]}`}>{p.status}</span>
               </div>

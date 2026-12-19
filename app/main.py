@@ -8,15 +8,18 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from urllib.parse import quote
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import inquiries as inq
-from . import pipeline
-from .margin import Constants, Offer, Result, Settings, evaluate
+from . import pipeline, references
+from .margin import Offer, Result, Settings, evaluate
 
 BASE = Path(__file__).parent
 WEB = BASE / "web"  # React(Vite) 빌드 결과: frontend/ 에서 `npm run build` 하면 생김
@@ -148,7 +151,9 @@ def spa():
 
 
 class ProposalIn(BaseModel):
-    judgment_id: str
+    request_id: str
+    offer_price: float | None = Field(default=None, gt=0, allow_inf_nan=False)  # 사람이 판정한 제안 공급가(원)
+    reference_id: str | None = None
 
 
 class StatusIn(BaseModel):
@@ -174,19 +179,9 @@ def api_batch_run():
     return pipeline.work().run_batch()
 
 
-@app.get("/api/judgments")
-def api_judgments():
-    return pipeline.work().judgments_view()
-
-
-@app.put("/api/constants")
-def api_constants(body: Constants):
-    return pipeline.work().set_constants(Settings(**body.model_dump()))
-
-
 @app.post("/api/proposals")
 def api_create_proposal(body: ProposalIn):
-    return _guard(pipeline.work().create_proposal, body.judgment_id)
+    return _guard(pipeline.work().create_proposal, body.request_id, body.offer_price, body.reference_id)
 
 
 @app.get("/api/proposals")
@@ -207,9 +202,44 @@ def proposal_preview(pid: str):
     return HTMLResponse(page)
 
 
+@app.get("/api/references")
+def api_references():
+    return {"items": references.store().list()}
+
+
+@app.post("/api/references")
+async def api_upload_reference(file: UploadFile = File(...)):
+    data = await file.read(references.MAX_BYTES + 1)  # 한도+1 바이트까지만 읽어 초과 여부 판단
+    try:
+        return await run_in_threadpool(references.store().add, file.filename or "", data)
+    except references.BadType as e:
+        return JSONResponse({"detail": str(e)}, status_code=415)
+    except references.TooLarge as e:
+        return JSONResponse({"detail": str(e)}, status_code=413)
+
+
+@app.delete("/api/references/{rid}")
+def api_delete_reference(rid: str):
+    if not references.store().delete(rid):
+        return JSONResponse({"detail": "참고 자료를 찾을 수 없습니다"}, status_code=404)
+    return {"ok": True}
+
+
+@app.get("/api/references/{rid}/file")
+def api_reference_file(rid: str):
+    found = references.store().file(rid)
+    if found is None:
+        return JSONResponse({"detail": "참고 자료를 찾을 수 없습니다"}, status_code=404)
+    ref, data, media = found
+    ascii_name = "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else "_" for c in ref.name)
+    disp = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(ref.name, safe='')}"
+    return Response(data, media_type=media, headers={"Content-Disposition": disp, "X-Content-Type-Options": "nosniff"})
+
+
 @app.get("/judgments")
 def judgments_page():
-    return spa()
+    """판정 화면은 없어졌습니다(사람이 수작업으로 판정). 예전 주소는 수집 화면으로."""
+    return RedirectResponse("/", status_code=307)
 
 
 @app.get("/proposals")

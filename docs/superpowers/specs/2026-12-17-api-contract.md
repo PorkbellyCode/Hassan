@@ -1,3 +1,5 @@
+> 2026-12-19 두 단계 구성(docs/superpowers/specs/2026-12-19-*)으로 대체됨. 기록용.
+
 # 세 화면 데이터 모델·API 계약 (서버와 화면이 같이 따름)
 
 날짜는 `YYYY-MM-DD`, 시각은 ISO 8601(UTC). 금액은 원(숫자). `Result`는 기존 `app/margin.py`의 Result(id, retail_krw, fob_cap, cost, margin, margin_pct, offer_price, passed, steps[{label,value,note}]).
